@@ -3,10 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 
 const DashboardPage = lazy(() => import("./components/DashboardPage"));
+const ActivitiesPage = lazy(() => import("./components/ActivitiesPage"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
 const comingSoonRoutes = [
-  { path: "activities", title: "Activities", description: "A clearer timeline of the things you do and the time you spend." },
   { path: "habits", title: "Habits", description: "Build routines that support the life you want to lead." },
   { path: "goals", title: "Goals", description: "Keep your next milestones and bigger ambitions in view." },
   { path: "calendar", title: "Calendar", description: "Bring your plans and daily rhythms together." },
@@ -36,6 +36,7 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route element={<AppLayout />}>
             <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="activities" element={<ActivitiesPage />} />
             {comingSoonRoutes.map(({ path, title, description }) => (
               <Route
                 key={path}

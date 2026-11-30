@@ -16,7 +16,11 @@ export type AppIconName =
   | "close"
   | "clock"
   | "check"
-  | "arrow";
+  | "arrow"
+  | "edit"
+  | "trash"
+  | "plus"
+  | "spark";
 
 const paths: Record<AppIconName, ReactNode> = {
   overview: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
@@ -35,6 +39,10 @@ const paths: Record<AppIconName, ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   check: <><path d="m5 12 4 4L19 6" /></>,
   arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></>,
+  trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  spark: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></>,
 };
 
 export default function AppIcon({ name, size = 18 }: { name: AppIconName; size?: number }) {
