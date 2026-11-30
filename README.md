@@ -15,7 +15,11 @@ cd client
 npm install
 cd ../server
 npm install
+cp .env.example .env
 ```
+
+Set `MONGODB_URI` in `server/.env` to connect to MongoDB. The example uses a
+local MongoDB instance.
 
 In separate terminals, start the frontend and backend:
 
