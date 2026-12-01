@@ -6,6 +6,7 @@ const DashboardPage = lazy(() => import("./components/DashboardPage"));
 const ActivitiesPage = lazy(() => import("./components/ActivitiesPage"));
 const HabitsPage = lazy(() => import("./components/HabitsPage"));
 const GoalsPage = lazy(() => import("./components/GoalsPage"));
+const PlannerPage = lazy(() => import("./components/PlannerPage"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
 const comingSoonRoutes = [
@@ -39,6 +40,7 @@ function App() {
             <Route path="activities" element={<ActivitiesPage />} />
             <Route path="habits" element={<HabitsPage />} />
             <Route path="goals" element={<GoalsPage />} />
+            <Route path="planner" element={<PlannerPage />} />
             {comingSoonRoutes.map(({ path, title, description }) => (
               <Route
                 key={path}
