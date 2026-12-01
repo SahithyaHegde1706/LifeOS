@@ -15,6 +15,7 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  expireSession: () => void;
 };
 
 export class AuthApiError extends Error {}
@@ -97,6 +98,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async logout() {
       await request("/logout", "POST");
+      setUser(null);
+      setStatus("unauthenticated");
+    },
+    expireSession() {
       setUser(null);
       setStatus("unauthenticated");
     },
