@@ -7,11 +7,11 @@ const ActivitiesPage = lazy(() => import("./components/ActivitiesPage"));
 const HabitsPage = lazy(() => import("./components/HabitsPage"));
 const GoalsPage = lazy(() => import("./components/GoalsPage"));
 const PlannerPage = lazy(() => import("./components/PlannerPage"));
+const AnalyticsPage = lazy(() => import("./components/AnalyticsPage"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
 const comingSoonRoutes = [
   { path: "calendar", title: "Calendar", description: "Bring your plans and daily rhythms together." },
-  { path: "analytics", title: "Analytics", description: "Discover the patterns behind your time and productivity." },
   { path: "simulator", title: "Life Simulator", description: "Explore how today’s choices could shape tomorrow." },
   { path: "coach", title: "AI Coach", description: "Get thoughtful guidance grounded in your own patterns." },
   { path: "settings", title: "Settings", description: "Personalize your LifeOS experience." },
@@ -41,6 +41,7 @@ function App() {
             <Route path="habits" element={<HabitsPage />} />
             <Route path="goals" element={<GoalsPage />} />
             <Route path="planner" element={<PlannerPage />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             {comingSoonRoutes.map(({ path, title, description }) => (
               <Route
                 key={path}
