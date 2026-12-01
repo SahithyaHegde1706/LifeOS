@@ -924,3 +924,23 @@ h1, h2, h3, p { margin-top: 0; }
   .coach-panel { padding: 11px; }.coach-chat-heading { padding: 11px; }.coach-chat-window { padding: 12px 10px; }.coach-message { gap: 6px; }.coach-message-avatar, .coach-message-user-avatar { width: 24px; height: 24px; }.coach-message-body > p { font-size: 7px; }
   .coach-prompt-list { display: grid; grid-template-columns: minmax(0, 1fr); }.coach-prompt-list button { width: 100%; }
 }
+
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; background: radial-gradient(ellipse at 50% 12%, rgba(116,91,210,.16), transparent 42%), #0a0a0e; }
+.auth-card { width: min(100%, 410px); padding: 29px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.015)), #111116; box-shadow: 0 22px 70px rgba(0,0,0,.4); }
+.auth-brand { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 27px; color: #f0edf7; font-size: 17px; font-weight: 650; letter-spacing: -.6px; }.auth-brand > span:last-child > span { color: #a89af2; font-weight: 450; }
+.auth-brand .app-brand-mark { width: 25px; height: 25px; border-radius: 8px; }.auth-brand .app-brand-mark > span { width: 9px; height: 9px; }
+.auth-card > .app-kicker { display: block; margin-bottom: 7px; }
+.auth-card h1 { margin: 0 0 7px; color: #f0edf7; font-size: 23px; font-weight: 540; letter-spacing: -.7px; }
+.auth-intro { margin: 0 0 20px; color: #9995a2; font-size: 9px; line-height: 1.6; }
+.auth-form { display: grid; gap: 13px; }.auth-field { min-width: 0; display: grid; gap: 6px; color: #c2becb; font-size: 8px; }.auth-field small { color: #777381; font-size: 7px; }
+.auth-field input { width: 100%; min-width: 0; height: 37px; padding: 0 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 6px; outline: none; background: #1b1a22; color: #e2deea; font: inherit; font-size: 9px; }.auth-field input:focus { border-color: rgba(164,142,255,.52); }
+.auth-submit { min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 2px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: linear-gradient(115deg, #826ce8, #725bd5); box-shadow: 0 5px 17px rgba(113,88,213,.19), inset 0 1px rgba(255,255,255,.15); color: white; font: inherit; font-size: 9px; font-weight: 550; cursor: pointer; }.auth-submit:hover:not(:disabled) { background: linear-gradient(115deg, #927df2, #8068e5); }.auth-submit:disabled { opacity: .65; cursor: wait; }
+.auth-error { margin: 0; padding: 8px 9px; border: 1px solid rgba(239,134,145,.17); border-radius: 6px; background: rgba(230,85,103,.06); color: #ed9aa4; font-size: 8px; line-height: 1.5; }
+.auth-switch { margin: 15px 0 0; color: #898592; font-size: 8px; text-align: center; }.auth-switch a, .auth-home-link { color: #bcaeff; }.auth-switch a:hover, .auth-home-link:hover { color: #d3c9ff; }
+.auth-home-link { display: block; width: fit-content; margin: 18px auto 0; color: #85818f; font-size: 7px; }
+.app-logout-button { flex: 0 0 auto; padding: 5px 7px; border: 1px solid rgba(255,255,255,.08); border-radius: 5px; background: rgba(255,255,255,.02); color: #aaa6b3; font: inherit; font-size: 7px; cursor: pointer; }.app-logout-button:hover { border-color: rgba(239,134,145,.2); color: #ed9aa4; }
+.app-logout-error { margin: 6px 6px 0; color: #ed9aa4; font-size: 7px; line-height: 1.4; }
+
+@media (max-width: 480px) {
+  .auth-page { padding: 18px 13px; }.auth-card { padding: 22px 18px; }.auth-brand { margin-bottom: 23px; }
+}

@@ -18,8 +18,22 @@ npm install
 cp .env.example .env
 ```
 
-Set `MONGODB_URI` in `server/.env` to connect to MongoDB. The example uses a
-local MongoDB instance.
+Set `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_URL` in `server/.env`. The example
+uses a local MongoDB instance and the default Vite origin. Generate a unique
+JWT secret (at least 32 characters) with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Never commit `server/.env` or use the example secret in production.
+
+The public landing page remains available at `/`; registration and login are
+available at `/register` and `/login`. Application routes and authenticated
+API access require a valid session cookie. The client uses the Vite `/api`
+proxy in development. In production, keep the frontend and API same-site for
+the `SameSite=Lax` session cookie; configure `VITE_API_URL` and `CLIENT_URL` to
+the API URL and exact frontend origin when using a separate API host.
 
 In separate terminals, start the frontend and backend:
 

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 type IconName = "activity" | "habit" | "target" | "chart" | "orbit" | "spark";
 
@@ -105,16 +106,6 @@ function DashboardPreview() {
 
 function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
-
-  useEffect(() => {
-    if (!loginOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLoginOpen(false);
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [loginOpen]);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -131,8 +122,8 @@ function LandingPage() {
             <a href="#how-it-works" onClick={closeMenu}>How it works</a>
             <a href="#about" onClick={closeMenu}>About</a>
             <div className="nav-actions">
-              <button className="login-button" type="button" onClick={() => { setLoginOpen(true); closeMenu(); }}>Log in</button>
-              <a className="button button-small button-primary" href="#get-started" onClick={closeMenu}>Get started <span aria-hidden="true">↗</span></a>
+              <Link className="login-button" to="/login" onClick={closeMenu}>Log in</Link>
+              <Link className="button button-small button-primary" to="/register" onClick={closeMenu}>Get started <span aria-hidden="true">↗</span></Link>
             </div>
           </div>
         </nav>
@@ -247,7 +238,7 @@ function LandingPage() {
             <span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
             <h2 id="cta-title">Your future is shaped by<br />what you do <span>today.</span></h2>
             <p>Get a clearer view of where you are—and where you could go.</p>
-            <a className="button button-primary" href="#how-it-works">Get started <span aria-hidden="true">↗</span></a>
+            <Link className="button button-primary" to="/register">Get started <span aria-hidden="true">↗</span></Link>
           </div>
         </section>
       </main>
@@ -262,18 +253,6 @@ function LandingPage() {
         </div>
       </footer>
 
-      {loginOpen && (
-        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setLoginOpen(false); }}>
-          <section className="login-dialog" role="dialog" aria-modal="true" aria-labelledby="login-title" tabIndex={-1}>
-            <button type="button" className="dialog-close" onClick={() => setLoginOpen(false)} aria-label="Close dialog">×</button>
-            <Brand />
-            <span className="eyebrow">COMING INTO FOCUS</span>
-            <h2 id="login-title">Your LifeOS is<br /><span>on the horizon.</span></h2>
-            <p>Sign-in will be available when LifeOS opens for early access. Until then, take a look at how it works.</p>
-            <a className="button button-primary" href="#how-it-works" onClick={() => setLoginOpen(false)}>Explore how it works <span aria-hidden="true">↗</span></a>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

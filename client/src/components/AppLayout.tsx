@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { AuthApiError, useAuth } from "../auth/AuthContext";
 import AppIcon, { type AppIconName } from "./AppIcon";
 
 const navigation: { label: string; path: string; icon: AppIconName }[] = [
@@ -29,9 +30,23 @@ const pageTitles: Record<string, string> = {
 
 export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const title = pageTitles[pathname] ?? "Overview";
+  const initials = user?.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "U";
   const closeDrawer = () => setDrawerOpen(false);
+
+  const handleLogout = async () => {
+    setLogoutError("");
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(error instanceof AuthApiError ? error.message : "Unable to sign out. Please try again.");
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -84,10 +99,11 @@ export default function AppLayout() {
             <span>Settings</span>
           </NavLink>
           <div className="app-sidebar-profile">
-            <div className="profile-avatar">JD</div>
-            <div><strong>Jamie Doe</strong><span>Personal account</span></div>
-            <span className="profile-more" aria-hidden="true">···</span>
+            <div className="profile-avatar">{initials}</div>
+            <div><strong>{user?.name}</strong><span>{user?.email}</span></div>
+            <button className="app-logout-button" type="button" onClick={handleLogout}>Log out</button>
           </div>
+          {logoutError && <p className="app-logout-error" role="alert">{logoutError}</p>}
         </div>
       </aside>
 
@@ -115,9 +131,9 @@ export default function AppLayout() {
               <AppIcon name="notifications" />
               <i />
             </button>
-            <button className="topbar-profile" type="button" aria-label="Jamie Doe profile placeholder">
-              <span className="profile-avatar">JD</span><span className="profile-name">Jamie Doe</span><span className="profile-chevron">⌄</span>
-            </button>
+            <div className="topbar-profile" aria-label={`Signed in as ${user?.name}`}>
+              <span className="profile-avatar">{initials}</span><span className="profile-name">{user?.name}</span>
+            </div>
           </div>
         </header>
         <main className="app-content"><Outlet /></main>

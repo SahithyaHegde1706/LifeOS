@@ -2,12 +2,30 @@ import "dotenv/config";
 
 const portValue = process.env.PORT;
 const port = portValue === undefined ? 3000 : Number(portValue);
+const jwtSecret = process.env.JWT_SECRET ?? "";
+const clientUrl = process.env.CLIENT_URL ?? "http://127.0.0.1:5173";
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
 }
 
+if (jwtSecret.length < 32) {
+  throw new Error("JWT_SECRET must be configured with at least 32 characters");
+}
+
+try {
+  const parsedClientUrl = new URL(clientUrl);
+  if (!["http:", "https:"].includes(parsedClientUrl.protocol)) {
+    throw new Error();
+  }
+} catch {
+  throw new Error("CLIENT_URL must be a valid HTTP or HTTPS origin URL");
+}
+
 export const env = {
   port,
   mongoUri: process.env.MONGODB_URI,
+  jwtSecret,
+  clientUrl: new URL(clientUrl).origin,
+  isProduction: process.env.NODE_ENV === "production",
 };
