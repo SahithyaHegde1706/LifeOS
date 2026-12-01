@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Area,
   AreaChart,
@@ -8,9 +8,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useAuth } from "../auth/AuthContext";
+import { ApiError, apiRequest } from "../api/client";
 import AppIcon from "./AppIcon";
 
-const categories = ["Focus", "Health", "Learning", "Personal"] as const;
+const categories = ["Learning", "Fitness", "Health", "Personal", "Other"] as const;
 const weekdays = [
   { short: "Sun", label: "Sunday", value: 0 },
   { short: "Mon", label: "Monday", value: 1 },
@@ -23,7 +25,7 @@ const weekdays = [
 
 type Frequency = "Daily" | "Weekly" | "Selected Days";
 type Habit = {
-  id: number;
+  id: string;
   name: string;
   description: string;
   category: (typeof categories)[number];
@@ -33,6 +35,8 @@ type Habit = {
   createdAt: string;
 };
 type HabitFormValue = Pick<Habit, "name" | "description" | "category" | "frequency" | "selectedDays">;
+
+type HabitCompletion = { dateKey: string; completed: boolean };
 
 function dateString(date: Date) {
   const year = date.getFullYear();
@@ -55,71 +59,122 @@ function weekStart(value: string) {
   return shiftDate(value, -((weekdayOf(value) + 6) % 7));
 }
 
-function makeSampleDates(predicate: (date: string, daysAgo: number) => boolean, days = 112) {
-  const today = dateString(new Date());
-  const result: string[] = [];
-  for (let daysAgo = 0; daysAgo < days; daysAgo += 1) {
-    const date = shiftDate(today, -daysAgo);
-    if (predicate(date, daysAgo)) result.push(date);
-  }
-  return result;
-}
-
-function makeSampleHabits(): Habit[] {
-  const today = dateString(new Date());
-  const completedDaily = (daysAgo: number, every: number, skip: number) => daysAgo % every !== skip;
-
-  return [
-    {
-      id: 1,
-      name: "Morning pages",
-      description: "Start the day with a few quiet minutes of writing.",
-      category: "Focus",
-      frequency: "Daily",
-      selectedDays: [],
-      completedDates: makeSampleDates((_date, daysAgo) => completedDaily(daysAgo, 9, 4)),
-      createdAt: shiftDate(today, -112),
-    },
-    {
-      id: 2,
-      name: "Move your body",
-      description: "A walk, stretch, or workout all count.",
-      category: "Health",
-      frequency: "Daily",
-      selectedDays: [],
-      completedDates: makeSampleDates((_date, daysAgo) => daysAgo > 0 && completedDaily(daysAgo, 8, 3)),
-      createdAt: shiftDate(today, -112),
-    },
-    {
-      id: 3,
-      name: "Read for 20 minutes",
-      description: "Make a little room for learning every week.",
-      category: "Learning",
-      frequency: "Selected Days",
-      selectedDays: [1, 2, 4, 6],
-      completedDates: makeSampleDates((date, daysAgo) => [1, 2, 4, 6].includes(weekdayOf(date)) && daysAgo % 6 !== 2),
-      createdAt: shiftDate(today, -112),
-    },
-    {
-      id: 4,
-      name: "Weekly reset",
-      description: "Pause, reflect, and make a plan for the week ahead.",
-      category: "Personal",
-      frequency: "Weekly",
-      selectedDays: [],
-      completedDates: makeSampleDates((date, daysAgo) => weekdayOf(date) === 1 && daysAgo % 21 !== 8),
-      createdAt: shiftDate(today, -112),
-    },
-  ];
-}
-
 const emptyForm = (): HabitFormValue => ({
   name: "",
   description: "",
-  category: "Focus",
+  category: "Learning",
   frequency: "Daily",
   selectedDays: [],
 });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFrequency(value: unknown): value is Frequency {
+  return value === "Daily" || value === "Weekly" || value === "Selected Days";
+}
+
+function isDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function parseHabit(value: unknown, completedDates: string[] = []): Habit {
+  if (
+    !isRecord(value) ||
+    typeof value._id !== "string" ||
+    typeof value.title !== "string" ||
+    !categories.includes(value.category as (typeof categories)[number]) ||
+    !isFrequency(value.frequency) ||
+    typeof value.createdAt !== "string" ||
+    Number.isNaN(Date.parse(value.createdAt)) ||
+    (value.description !== undefined && typeof value.description !== "string") ||
+    (value.selectedDays !== undefined &&
+      (!Array.isArray(value.selectedDays) ||
+        !value.selectedDays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)))
+  ) {
+    throw new ApiError("The server returned an invalid habit response.", 0);
+  }
+  const selectedDays = (value.selectedDays as number[] | undefined) ?? [];
+  if (value.frequency === "Selected Days" && selectedDays.length === 0) {
+    throw new ApiError("The server returned a selected-days habit without any selected days.", 0);
+  }
+  return {
+    id: value._id,
+    name: value.title,
+    description: value.description ?? "",
+    category: value.category as Habit["category"],
+    frequency: value.frequency,
+    selectedDays,
+    completedDates,
+    createdAt: dateString(new Date(value.createdAt)),
+  };
+}
+
+function parsePaginatedResponse(value: unknown): { data: unknown[]; total: number } {
+  if (
+    !isRecord(value) ||
+    value.success !== true ||
+    !Array.isArray(value.data) ||
+    !isRecord(value.pagination) ||
+    typeof value.pagination.total !== "number" ||
+    !Number.isInteger(value.pagination.total) ||
+    value.pagination.total < 0
+  ) {
+    throw new ApiError("The server returned an invalid habits response.", 0);
+  }
+  return { data: value.data, total: value.pagination.total };
+}
+
+async function fetchAllPages(path: string): Promise<unknown[]> {
+  const pageSize = 100;
+  const result: unknown[] = [];
+  let page = 1;
+  let total = 0;
+  do {
+    const response = parsePaginatedResponse(await apiRequest(`${path}${path.includes("?") ? "&" : "?"}page=${page}&limit=${pageSize}`));
+    if (response.data.length === 0 && result.length < response.total) {
+      throw new ApiError("The server returned an incomplete paginated response.", 0);
+    }
+    result.push(...response.data);
+    total = response.total;
+    page += 1;
+  } while (result.length < total);
+  return result;
+}
+
+async function fetchHabitCompletions(habitId: string): Promise<string[]> {
+  const entries = await fetchAllPages(`/habits/${encodeURIComponent(habitId)}/completions`);
+  const dates: string[] = [];
+  for (const entry of entries) {
+    if (!isRecord(entry) || !isDateKey(entry.dateKey) || typeof entry.completed !== "boolean") {
+      throw new ApiError("The server returned invalid habit completion history.", 0);
+    }
+    if (entry.completed) dates.push(entry.dateKey);
+  }
+  return [...new Set(dates)].sort();
+}
+
+async function fetchHabits(): Promise<Habit[]> {
+  const records = await fetchAllPages("/habits?isActive=true");
+  const habits = records.map((record) => parseHabit(record));
+  const histories = await Promise.all(habits.map((habit) => fetchHabitCompletions(habit.id)));
+  return habits.map((habit, index) => ({ ...habit, completedDates: histories[index] }));
+}
+
+function parseHabitResponse(value: unknown): Habit {
+  if (!isRecord(value) || value.success !== true) {
+    throw new ApiError("The server returned an invalid habit response.", 0);
+  }
+  return parseHabit(value.data);
+}
+
+function apiErrorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
 
 function isDueOn(habit: Habit, date: string) {
   if (date < habit.createdAt) return false;
@@ -127,7 +182,8 @@ function isDueOn(habit: Habit, date: string) {
   if (habit.frequency === "Selected Days") return habit.selectedDays.includes(weekdayOf(date));
 
   const start = weekStart(date);
-  return !habit.completedDates.some((completedDate) => completedDate >= start && completedDate < date);
+  const completedThisWeek = habit.completedDates.some((completedDate) => completedDate >= start && completedDate < date);
+  return !completedThisWeek || isCompleted(habit, date);
 }
 
 function isCompleted(habit: Habit, date: string) {
@@ -223,23 +279,27 @@ function getWeeklyStats(habits: Habit[], today: string) {
 function HabitModal({
   initialValue,
   isEditing,
+  isSubmitting,
+  error,
   onClose,
   onSave,
 }: {
   initialValue: HabitFormValue;
   isEditing: boolean;
+  isSubmitting: boolean;
+  error: string;
   onClose: () => void;
-  onSave: (value: HabitFormValue) => void;
+  onSave: (value: HabitFormValue) => Promise<void>;
 }) {
   const [form, setForm] = useState(initialValue);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !isSubmitting) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [isSubmitting, onClose]);
 
   const toggleDay = (day: number) => {
     setForm((current) => ({
@@ -253,24 +313,24 @@ function HabitModal({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (form.frequency === "Selected Days" && form.selectedDays.length === 0) return;
-    onSave(form);
+    void onSave(form);
   };
 
   return (
-    <div className="habit-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="habit-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSubmitting) onClose(); }}>
       <section className="habit-modal" role="dialog" aria-modal="true" aria-labelledby="habit-modal-title">
         <div className="habit-modal-header">
           <div>
             <span className="app-kicker">{isEditing ? "REFINE YOUR ROUTINE" : "MAKE SPACE FOR A NEW RITUAL"}</span>
             <h2 id="habit-modal-title">{isEditing ? "Edit habit" : "Create a habit"}</h2>
-            <p>Changes stay in this browser session.</p>
+            <p>Your habits and check-ins are saved to your account.</p>
           </div>
-          <button type="button" className="habit-modal-close" onClick={onClose} aria-label="Close habit form"><AppIcon name="close" size={17} /></button>
+          <button type="button" className="habit-modal-close" onClick={onClose} disabled={isSubmitting} aria-label="Close habit form"><AppIcon name="close" size={17} /></button>
         </div>
         <form className="habit-form" onSubmit={submit}>
           <label className="habit-form-field habit-form-wide">
             <span>Habit name</span>
-            <input autoFocus required maxLength={70} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Take a mindful break" />
+            <input autoFocus required maxLength={160} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Take a mindful break" />
           </label>
           <label className="habit-form-field">
             <span>Category</span>
@@ -300,11 +360,12 @@ function HabitModal({
           )}
           <label className="habit-form-field habit-form-wide">
             <span>Description <small>Optional</small></span>
-            <textarea rows={3} maxLength={200} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="What does this habit mean to you?" />
+            <textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="What does this habit mean to you?" />
           </label>
+          {error && <p className="habit-request-error habit-form-wide" role="alert">{error}</p>}
           <div className="habit-form-actions habit-form-wide">
-            <button type="button" className="habit-cancel-button" onClick={onClose}>Cancel</button>
-            <button type="submit" className="habit-submit-button"><AppIcon name={isEditing ? "check" : "plus"} size={16} />{isEditing ? "Save changes" : "Create habit"}</button>
+            <button type="button" className="habit-cancel-button" onClick={onClose} disabled={isSubmitting}>Cancel</button>
+            <button type="submit" className="habit-submit-button" disabled={isSubmitting}><AppIcon name={isEditing ? "check" : "plus"} size={16} />{isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Create habit"}</button>
           </div>
         </form>
       </section>
@@ -315,12 +376,14 @@ function HabitModal({
 function HabitCard({
   habit,
   today,
+  disabled,
   onToggle,
   onEdit,
   onDelete,
 }: {
   habit: Habit;
   today: string;
+  disabled: boolean;
   onToggle: (habit: Habit) => void;
   onEdit: (habit: Habit) => void;
   onDelete: (habit: Habit) => void;
@@ -335,8 +398,8 @@ function HabitCard({
       <div className="habit-card-top">
         <span className={`habit-category-icon habit-category-${habit.category.toLowerCase()}`}><AppIcon name={habit.category === "Health" ? "habits" : habit.category === "Learning" ? "analytics" : habit.category === "Personal" ? "spark" : "overview"} size={17} /></span>
         <div className="habit-card-actions">
-          <button type="button" aria-label={`Edit ${habit.name}`} onClick={() => onEdit(habit)}><AppIcon name="edit" size={14} /></button>
-          <button type="button" className="habit-remove-action" aria-label={`Delete ${habit.name}`} onClick={() => onDelete(habit)}><AppIcon name="trash" size={14} /></button>
+          <button type="button" aria-label={`Edit ${habit.name}`} onClick={() => onEdit(habit)} disabled={disabled}><AppIcon name="edit" size={14} /></button>
+          <button type="button" className="habit-remove-action" aria-label={`Delete ${habit.name}`} onClick={() => onDelete(habit)} disabled={disabled}><AppIcon name="trash" size={14} /></button>
         </div>
       </div>
       <div className="habit-card-heading">
@@ -353,6 +416,7 @@ function HabitCard({
         className={`habit-completion-button${completedToday ? " is-completed" : ""}`}
         onClick={() => onToggle(habit)}
         aria-pressed={completedToday}
+        disabled={disabled}
       >
         <AppIcon name={completedToday ? "check" : "plus"} size={15} />
         {completedToday ? "Completed today · Undo" : "Mark complete"}
@@ -362,11 +426,36 @@ function HabitCard({
 }
 
 function HabitsPage() {
-  const [habits, setHabits] = useState(makeSampleHabits);
+  const { expireSession } = useAuth();
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [formInitial, setFormInitial] = useState<HabitFormValue>(emptyForm);
+  const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingHabitId, setPendingHabitId] = useState<string | null>(null);
+  const operationLock = useRef(false);
   const today = dateString(new Date());
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    void fetchHabits().then((items) => {
+      if (active) setHabits(items);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setLoadError(apiErrorMessage(error));
+      if (error instanceof ApiError && error.status === 401) expireSession();
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [expireSession, reloadKey]);
 
   const dueToday = useMemo(() => habits.filter((habit) => isDueOn(habit, today)), [habits, today]);
   const completedToday = habits.filter((habit) => isCompleted(habit, today));
@@ -391,52 +480,140 @@ function HabitsPage() {
   }, [habits, today]);
 
   const closeModal = () => {
+    if (isSubmitting) return;
     setModalOpen(false);
     setEditingId(null);
+    setFormError("");
   };
   const openNewHabit = () => {
+    setFormError("");
+    setActionError("");
     setFormInitial(emptyForm());
     setEditingId(null);
     setModalOpen(true);
   };
   const editHabit = (habit: Habit) => {
+    setFormError("");
+    setActionError("");
     const { id: _id, completedDates: _completedDates, createdAt: _createdAt, ...value } = habit;
     setFormInitial(value);
     setEditingId(habit.id);
     setModalOpen(true);
   };
-  const saveHabit = (value: HabitFormValue) => {
-    if (editingId === null) {
-      setHabits((current) => [...current, {
-        ...value,
-        id: Date.now(),
-        completedDates: [],
-        createdAt: today,
-      }]);
-    } else {
-      setHabits((current) => current.map((habit) => habit.id === editingId ? { ...habit, ...value } : habit));
+  const saveHabit = async (value: HabitFormValue) => {
+    if (operationLock.current) return;
+    operationLock.current = true;
+    setIsSubmitting(true);
+    setFormError("");
+    setActionError("");
+    const body = {
+      title: value.name.trim(),
+      description: value.description.trim(),
+      category: value.category,
+      frequency: value.frequency,
+      ...(value.frequency === "Selected Days" ? { selectedDays: value.selectedDays } : {}),
+    };
+    try {
+      const response = editingId === null
+        ? await apiRequest("/habits", { method: "POST", body })
+        : await apiRequest(`/habits/${encodeURIComponent(editingId)}`, { method: "PATCH", body });
+      const updated = parseHabitResponse(response);
+      setHabits((current) => editingId === null
+        ? [{ ...updated, completedDates: [] }, ...current]
+        : current.map((habit) => habit.id === editingId
+          ? { ...updated, completedDates: habit.completedDates }
+          : habit));
+      setLoadError("");
+      setModalOpen(false);
+      setEditingId(null);
+    } catch (error) {
+      setFormError(apiErrorMessage(error));
+      if (error instanceof ApiError && error.status === 401) expireSession();
+    } finally {
+      operationLock.current = false;
+      setIsSubmitting(false);
     }
-    closeModal();
   };
-  const toggleCompletion = (habit: Habit) => {
-    setHabits((current) => current.map((item) => {
-      if (item.id !== habit.id) return item;
-      const completedDates = isCompleted(item, today)
-        ? item.completedDates.filter((date) => date !== today)
-        : [...item.completedDates, today];
-      return { ...item, completedDates };
-    }));
+  const toggleCompletion = async (habit: Habit) => {
+    if (operationLock.current) return;
+    operationLock.current = true;
+    const wasCompleted = isCompleted(habit, today);
+    setPendingHabitId(habit.id);
+    setActionError("");
+    try {
+      const response = wasCompleted
+        ? await apiRequest(`/habits/${encodeURIComponent(habit.id)}/completions/${today}`, { method: "DELETE" })
+        : await apiRequest(`/habits/${encodeURIComponent(habit.id)}/completions`, { method: "POST", body: { dateKey: today } });
+      if (!isRecord(response) || response.success !== true || !isRecord(response.data)) {
+        throw new ApiError("The server returned an invalid completion response.", 0);
+      }
+      if (wasCompleted) {
+        if (response.data.dateKey !== today || typeof response.data.id !== "string") {
+          throw new ApiError("The server returned an invalid completion response.", 0);
+        }
+      } else if (response.data.dateKey !== today || response.data.completed !== true) {
+        throw new ApiError("The server returned an invalid completion response.", 0);
+      }
+      setHabits((current) => current.map((item) => item.id !== habit.id ? item : {
+        ...item,
+        completedDates: wasCompleted
+          ? item.completedDates.filter((date) => date !== today)
+          : [...new Set([...item.completedDates, today])].sort(),
+      }));
+      setLoadError("");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        try {
+          const completedDates = await fetchHabitCompletions(habit.id);
+          setHabits((current) => current.map((item) => item.id === habit.id ? { ...item, completedDates } : item));
+          setActionError("This habit was already completed for today. Your completion history has been refreshed.");
+        } catch (refreshError) {
+          setActionError(apiErrorMessage(refreshError));
+          if (refreshError instanceof ApiError && refreshError.status === 401) expireSession();
+        }
+      } else {
+        setActionError(apiErrorMessage(error));
+        if (error instanceof ApiError && error.status === 401) expireSession();
+      }
+    } finally {
+      operationLock.current = false;
+      setPendingHabitId(null);
+    }
   };
-  const deleteHabit = (habit: Habit) => {
-    setHabits((current) => current.filter((item) => item.id !== habit.id));
+  const deleteHabit = async (habit: Habit) => {
+    if (operationLock.current) return;
+    if (!window.confirm(`Delete "${habit.name}" and its completion history?`)) return;
+    operationLock.current = true;
+    setPendingHabitId(habit.id);
+    setActionError("");
+    try {
+      const response = await apiRequest(`/habits/${encodeURIComponent(habit.id)}`, { method: "DELETE" });
+      if (!isRecord(response) || response.success !== true || !isRecord(response.data) || response.data.id !== habit.id) {
+        throw new ApiError("The server returned an invalid delete response.", 0);
+      }
+      setHabits((current) => current.filter((item) => item.id !== habit.id));
+      setLoadError("");
+    } catch (error) {
+      setActionError(apiErrorMessage(error));
+      if (error instanceof ApiError && error.status === 401) expireSession();
+    } finally {
+      operationLock.current = false;
+      setPendingHabitId(null);
+    }
   };
 
   return (
     <div className="habits-page">
-      <div className="habits-session-notice"><span className="sample-indicator" /><span><strong>Session-only sample data</strong> Your changes are temporary and stay in this page.</span></div>
+      <div className="habits-session-notice"><span className="sample-indicator" /><span><strong>Saved to your account</strong> Habits and check-ins are securely stored with your LifeOS account.</span></div>
+      {(loadError || actionError) && (
+        <div className="activity-error-banner" role="alert">
+          <span>{loadError || actionError}</span>
+          {loadError && <button type="button" className="activity-secondary-button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button>}
+        </div>
+      )}
       <section className="habits-page-heading" aria-labelledby="habits-title">
         <div><span className="app-kicker">SMALL PROMISES, KEPT</span><h2 id="habits-title">Habits</h2><p>Build a rhythm that feels like yours.</p></div>
-        <button type="button" className="habit-submit-button habit-add-button" onClick={openNewHabit}><AppIcon name="plus" size={16} /> New habit</button>
+        <button type="button" className="habit-submit-button habit-add-button" onClick={openNewHabit} disabled={loading}><AppIcon name="plus" size={16} /> New habit</button>
       </section>
 
       <section className="habits-metrics" aria-label="Habit analytics">
@@ -447,7 +624,7 @@ function HabitsPage() {
 
       <section className="habits-insights-grid" aria-label="Habit insights">
         <article className="habit-panel consistency-panel">
-          <div className="habit-panel-heading"><div><h3>Weekly consistency</h3><p>Your completed habits over the last 7 days</p></div><span className="habit-panel-tag">SAMPLE</span></div>
+          <div className="habit-panel-heading"><div><h3>Weekly consistency</h3><p>Your completed habits over the last 7 days</p></div><span className="habit-panel-tag">LIVE DATA</span></div>
           <div className="consistency-chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={weeklyStats} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
@@ -487,25 +664,29 @@ function HabitsPage() {
 
       <section className="habit-list-section" aria-labelledby="daily-habits-title">
         <div className="habit-list-heading"><div><span className="app-kicker">YOUR ROUTINES</span><h3 id="daily-habits-title">Today’s habits <span>{completedToday.length} / {dueToday.length}</span></h3><p>Check in with the habits scheduled for today.</p></div><span className="habit-today-label">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</span></div>
-        {habits.length === 0 ? (
+        {loading ? (
+          <div className="habit-loading-state" role="status">Loading your habits and completion history…</div>
+        ) : loadError && habits.length === 0 ? (
+          <div className="habit-loading-state">Your habits could not be loaded. Retry to try again.</div>
+        ) : habits.length === 0 ? (
           <div className="habit-empty-state"><span className="habit-empty-icon"><AppIcon name="habits" size={22} /></span><h3>Start with one small habit</h3><p>Your routines will show up here. Create your first habit when you’re ready.</p><button className="habit-submit-button" type="button" onClick={openNewHabit}><AppIcon name="plus" size={15} /> Create a habit</button></div>
         ) : (
           <>
             <div className="habit-group-heading"><span className="group-complete-indicator"><AppIcon name="check" size={12} /></span><h4>Completed <span>{completedToday.length}</span></h4></div>
             {completedToday.length > 0 ? (
-              <div className="habit-cards-grid">{completedToday.map((habit) => <HabitCard key={habit.id} habit={habit} today={today} onToggle={toggleCompletion} onEdit={editHabit} onDelete={deleteHabit} />)}</div>
+              <div className="habit-cards-grid">{completedToday.map((habit) => <HabitCard key={habit.id} habit={habit} today={today} disabled={pendingHabitId !== null || isSubmitting} onToggle={toggleCompletion} onEdit={editHabit} onDelete={deleteHabit} />)}</div>
             ) : <p className="habit-group-empty">Your first completed habit will appear here.</p>}
 
             <div className="habit-group-heading pending-group-heading"><span className="group-pending-indicator"><AppIcon name="clock" size={12} /></span><h4>Still to do <span>{pendingToday.length}</span></h4></div>
             {pendingToday.length > 0 ? (
-              <div className="habit-cards-grid">{pendingToday.map((habit) => <HabitCard key={habit.id} habit={habit} today={today} onToggle={toggleCompletion} onEdit={editHabit} onDelete={deleteHabit} />)}</div>
+              <div className="habit-cards-grid">{pendingToday.map((habit) => <HabitCard key={habit.id} habit={habit} today={today} disabled={pendingHabitId !== null || isSubmitting} onToggle={toggleCompletion} onEdit={editHabit} onDelete={deleteHabit} />)}</div>
             ) : <p className="habit-group-empty">{dueToday.length > 0 ? "You’re all caught up for today. Nice work." : "Nothing else is scheduled for today."}</p>}
           </>
         )}
       </section>
-      <p className="habits-disclaimer">Habit history and progress use illustrative sample data and are not saved beyond this page session.</p>
+      <p className="habits-disclaimer">Streaks and consistency are calculated from your saved completion history.</p>
 
-      {modalOpen && <HabitModal initialValue={formInitial} isEditing={editingId !== null} onClose={closeModal} onSave={saveHabit} />}
+      {modalOpen && <HabitModal initialValue={formInitial} isEditing={editingId !== null} isSubmitting={isSubmitting} error={formError} onClose={closeModal} onSave={saveHabit} />}
     </div>
   );
 }

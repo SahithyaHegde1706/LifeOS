@@ -537,6 +537,7 @@ h1, h2, h3, p { margin-top: 0; }
 .habit-submit-button, .habit-cancel-button { min-height: 35px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; font-size: 9px; font-weight: 550; transition: background .16s ease, border-color .16s ease, transform .16s ease; cursor: pointer; }
 .habit-submit-button { background: linear-gradient(115deg, #826ce8, #725bd5); box-shadow: 0 5px 17px rgba(113,88,213,.19), inset 0 1px rgba(255,255,255,.15); color: #fff; }
 .habit-submit-button:hover { transform: translateY(-1px); background: linear-gradient(115deg, #927df2, #8068e5); }
+.habit-submit-button:disabled, .habit-cancel-button:disabled, .habit-modal-close:disabled, .habit-card-actions button:disabled, .habit-completion-button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .habit-cancel-button { border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.025); color: #c2becb; }
 .habit-cancel-button:hover { border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.055); }
 .habits-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
@@ -609,6 +610,7 @@ h1, h2, h3, p { margin-top: 0; }
 .habit-completion-button:hover { border-color: rgba(164,142,255,.35); background: rgba(142,116,239,.14); }
 .habit-completion-button.is-completed { border-color: rgba(102,202,157,.16); background: rgba(82,185,140,.07); color: #8bd6b6; }
 .habit-group-empty { margin: 0; padding: 14px; border: 1px dashed rgba(255,255,255,.09); border-radius: 8px; color: #85818f; font-size: 8px; text-align: center; }
+.habit-loading-state { padding: 20px; border: 1px solid rgba(255,255,255,.075); border-radius: 9px; color: #aaa6b3; font-size: 9px; text-align: center; }
 .habit-empty-state { min-height: 225px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 22px; border: 1px dashed rgba(255,255,255,.1); border-radius: 9px; background: rgba(255,255,255,.012); text-align: center; }
 .habit-empty-icon { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(164,142,255,.16); border-radius: 12px; background: rgba(142,116,239,.08); color: #b6a4ff; }
 .habit-empty-state h3 { margin: 12px 0 6px; color: #e6e2ec; font-size: 11px; font-weight: 550; }.habit-empty-state p { max-width: 280px; margin: 0 0 13px; color: #85818f; font-size: 8px; line-height: 1.6; }
@@ -628,6 +630,7 @@ h1, h2, h3, p { margin-top: 0; }
 .habit-days-field { margin: 0; padding: 0; border: 0; }.habit-days-field legend { margin-bottom: 8px; padding: 0; }
 .habit-day-options { display: flex; flex-wrap: wrap; gap: 7px; }.habit-day-options label { position: relative; cursor: pointer; }.habit-day-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }.habit-day-options label > span { width: 36px; height: 31px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.1); border-radius: 6px; background: #19181f; color: #aaa6b3; font-size: 8px; transition: .15s ease; }.habit-day-options label.habit-day-selected > span { border-color: rgba(164,142,255,.38); background: rgba(142,116,239,.16); color: #c4b5ff; }.habit-day-options input:focus-visible + span { outline: 2px solid #9c87ff; outline-offset: 2px; }
 .habit-validation { display: block; margin-top: 7px; color: #f08491; font-size: 7px; }
+.habit-request-error { margin: 0; color: #f0a0a9; font-size: 8px; line-height: 1.5; }
 .habit-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }
 
 @media (max-width: 1100px) {
