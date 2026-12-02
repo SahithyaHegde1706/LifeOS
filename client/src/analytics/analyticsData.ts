@@ -29,7 +29,15 @@ export type GoalRecord = {
   progress: { completed: number; total: number; percentage: number };
 };
 
-export type PlannerRecord = { date: string; isCompleted: boolean };
+export type PlannerRecord = {
+  id: string;
+  date: string;
+  isCompleted: boolean;
+  title: string;
+  category: ActivityCategory;
+  startTime: string;
+  endTime: string;
+};
 export type AnalyticsData = {
   activities: ActivityRecord[];
   habits: HabitRecord[];
@@ -178,10 +186,24 @@ function parseGoal(value: unknown): GoalRecord {
 }
 
 function parsePlannerTask(value: unknown): PlannerRecord {
-  if (!isRecord(value) || typeof value.isCompleted !== "boolean" || !isDateKey(value.dateKey)) {
+  if (
+    !isRecord(value) || typeof value._id !== "string" || typeof value.isCompleted !== "boolean" || !isDateKey(value.dateKey) ||
+    typeof value.title !== "string" || !categories.includes(value.category as ActivityCategory) ||
+    typeof value.startTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) ||
+    typeof value.endTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime) ||
+    value.endTime <= value.startTime
+  ) {
     throw new ApiError("The server returned an invalid planner task response.", 0);
   }
-  return { date: value.dateKey, isCompleted: value.isCompleted };
+  return {
+    id: value._id,
+    date: value.dateKey,
+    isCompleted: value.isCompleted,
+    title: value.title,
+    category: value.category as ActivityCategory,
+    startTime: value.startTime,
+    endTime: value.endTime,
+  };
 }
 
 async function fetchAllPages(path: string, resource: string): Promise<unknown[]> {

@@ -10,12 +10,12 @@ const GoalsPage = lazy(() => import("./components/GoalsPage"));
 const PlannerPage = lazy(() => import("./components/PlannerPage"));
 const AnalyticsPage = lazy(() => import("./components/AnalyticsPage"));
 const CoachPage = lazy(() => import("./components/CoachPage"));
+const SimulatorPage = lazy(() => import("./components/SimulatorPage"));
 const AuthPage = lazy(() => import("./components/AuthPages"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
 const comingSoonRoutes = [
   { path: "calendar", title: "Calendar", description: "Bring your plans and daily rhythms together." },
-  { path: "simulator", title: "Life Simulator", description: "Explore how today’s choices could shape tomorrow." },
   { path: "settings", title: "Settings", description: "Personalize your LifeOS experience." },
 ];
 

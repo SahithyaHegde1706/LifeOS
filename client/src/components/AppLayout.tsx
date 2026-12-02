@@ -11,7 +11,7 @@ const navigation: { label: string; path: string; icon: AppIconName }[] = [
   { label: "Daily Planner", path: "/planner", icon: "calendar" },
   { label: "Calendar", path: "/calendar", icon: "calendar" },
   { label: "Analytics", path: "/analytics", icon: "analytics" },
-  { label: "Life Simulator", path: "/simulator", icon: "simulator" },
+  { label: "What-if Simulator", path: "/simulator", icon: "simulator" },
   { label: "AI Coach", path: "/coach", icon: "coach" },
 ];
 
@@ -23,7 +23,7 @@ const pageTitles: Record<string, string> = {
   "/planner": "Daily Planner",
   "/calendar": "Calendar",
   "/analytics": "Analytics",
-  "/simulator": "Life Simulator",
+  "/simulator": "What-if Simulator",
   "/coach": "AI Coach",
   "/settings": "Settings",
 };
