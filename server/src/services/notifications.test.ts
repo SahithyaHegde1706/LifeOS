@@ -11,6 +11,7 @@ import Notification from "../models/notification.model.js";
 import { createNotificationsRouter } from "../routes/notifications.routes.js";
 import {
   buildReminderCandidates,
+  filterReminderCandidates,
   type NotificationRecord,
   type NotificationRepository,
   type ReminderCandidate,
@@ -134,6 +135,14 @@ test("notification documents are user-owned and have a compound unique deduplica
   const uniqueEventIndex = Notification.schema.indexes().find(([fields, options]) =>
     fields.user === 1 && fields.eventKey === 1 && options.unique === true);
   assert.ok(uniqueEventIndex, "user plus eventKey must be unique in MongoDB");
+});
+
+test("saved notification category preferences filter reminder candidates", () => {
+  const candidates = buildReminderCandidates(sources(), new Date("2026-12-06T23:30:00.000Z"), "America/New_York");
+  const filtered = filterReminderCandidates(candidates, { habits: false, goals: true, planner: false });
+  assert.equal(filtered.some((item) => item.type === "habit_reminder"), false);
+  assert.equal(filtered.some((item) => item.type === "planner_task"), false);
+  assert.equal(filtered.some((item) => item.type === "goal_upcoming" || item.type === "goal_overdue"), true);
 });
 
 test("authenticated notification APIs create once, retrieve, count, and enforce ownership for read operations", async () => {

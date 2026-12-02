@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
 import { env } from "../config/env.js";
 import { authCookieName, requireAuth } from "../middleware/auth.middleware.js";
+import { publicUser } from "../services/userProfile.js";
 
 const authRoutes = Router();
 const cookieMaxAge = 7 * 24 * 60 * 60 * 1000;
@@ -21,15 +22,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function validEmail(value: string) {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
-function safeUser(user: { _id: unknown; name: string; email: string; createdAt: Date }) {
-  return {
-    id: String(user._id),
-    name: user.name,
-    email: user.email,
-    createdAt: user.createdAt,
-  };
 }
 
 function setSessionCookie(userId: string, response: Response) {
@@ -69,7 +61,7 @@ authRoutes.post("/register", async (request, response) => {
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({ name, email, passwordHash });
     setSessionCookie(String(user._id), response);
-    response.status(201).json({ success: true, user: safeUser(user) });
+    response.status(201).json({ success: true, user: publicUser(user) });
   } catch (error) {
     if (duplicateEmailError(error)) {
       response.status(409).json({ success: false, message: "An account with this email already exists" });
@@ -96,7 +88,7 @@ authRoutes.post("/login", async (request, response) => {
   }
 
   setSessionCookie(String(user._id), response);
-  response.json({ success: true, user: safeUser(user) });
+  response.json({ success: true, user: publicUser(user) });
 });
 
 authRoutes.post("/logout", (_request, response) => {
@@ -113,7 +105,7 @@ authRoutes.get("/me", requireAuth, async (request, response) => {
     response.status(401).json({ success: false, message: "Invalid or expired session" });
     return;
   }
-  response.json({ success: true, user: safeUser(user) });
+  response.json({ success: true, user: publicUser(user) });
 });
 
 export default authRoutes;

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
-    "test": "tsx --test src/services/coach.test.ts src/services/notifications.test.ts",
+    "test": "tsx --test src/services/coach.test.ts src/services/notifications.test.ts src/services/calendar.test.ts src/routes/calendar.routes.test.ts src/routes/settings.test.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit"
   },

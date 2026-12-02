@@ -12,25 +12,10 @@ const AnalyticsPage = lazy(() => import("./components/AnalyticsPage"));
 const CoachPage = lazy(() => import("./components/CoachPage"));
 const SimulatorPage = lazy(() => import("./components/SimulatorPage"));
 const NotificationsPage = lazy(() => import("./components/NotificationsPage"));
+const CalendarPage = lazy(() => import("./components/CalendarPage"));
+const SettingsPage = lazy(() => import("./components/SettingsPage"));
 const AuthPage = lazy(() => import("./components/AuthPages"));
 const LandingPage = lazy(() => import("./LandingPage"));
-
-const comingSoonRoutes = [
-  { path: "calendar", title: "Calendar", description: "Bring your plans and daily rhythms together." },
-  { path: "settings", title: "Settings", description: "Personalize your LifeOS experience." },
-];
-
-function ComingSoonPage({ title, description }: { title: string; description: string }) {
-  return (
-    <section className="coming-soon-card" aria-labelledby="coming-soon-title">
-      <span className="app-kicker">LIFEOS · {title.toUpperCase()}</span>
-      <div className="coming-soon-mark" aria-hidden="true">✦</div>
-      <h2 id="coming-soon-title">{title}, in focus.</h2>
-      <p>{description}</p>
-      <span className="coming-soon-badge">Coming soon</span>
-    </section>
-  );
-}
 
 function RequireAuth() {
   const { user, status } = useAuth();
@@ -70,13 +55,8 @@ function App() {
                 <Route path="simulator" element={<SimulatorPage />} />
                 <Route path="coach" element={<CoachPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
-                {comingSoonRoutes.map(({ path, title, description }) => (
-                  <Route
-                    key={path}
-                    path={path}
-                    element={<ComingSoonPage title={title} description={description} />}
-                  />
-                ))}
+                <Route path="calendar" element={<CalendarPage />} />
+                <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

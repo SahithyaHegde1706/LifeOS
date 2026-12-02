@@ -43,7 +43,7 @@ export default function AppLayout() {
 
   const refreshUnreadCount = useCallback(async () => {
     try {
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const timezone = user?.preferences?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       const result = await apiRequest(`/notifications/unread-count?timezone=${encodeURIComponent(timezone)}`);
       if (typeof result === "object" && result !== null && "success" in result && result.success === true && "data" in result &&
         typeof result.data === "object" && result.data !== null && "count" in result.data && typeof result.data.count === "number") {
@@ -52,7 +52,7 @@ export default function AppLayout() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) expireSession();
     }
-  }, [expireSession]);
+  }, [expireSession, user?.preferences?.timezone]);
 
   useEffect(() => {
     void refreshUnreadCount();

@@ -1,10 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type AuthUser = {
   id: string;
   name: string;
   email: string;
   createdAt: string;
+  preferences?: {
+    timezone: string;
+    notifications: { habits: boolean; goals: boolean; planner: boolean };
+  };
 };
 
 type AuthResponse = { success: boolean; user?: AuthUser; message?: string };
@@ -14,6 +18,7 @@ type AuthContextValue = {
   status: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  updateUser: (user: AuthUser) => void;
   logout: () => Promise<void>;
   expireSession: () => void;
 };
@@ -26,7 +31,12 @@ const authUrl = `${import.meta.env.VITE_API_URL ?? ""}/api/auth`;
 function isAuthUser(value: unknown): value is AuthUser {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  return typeof candidate.id === "string"
+  const preferences = candidate.preferences;
+  const validPreferences = preferences === undefined || (typeof preferences === "object" && preferences !== null
+    && typeof (preferences as Record<string, unknown>).timezone === "string"
+    && typeof (preferences as Record<string, unknown>).notifications === "object"
+    && (preferences as Record<string, unknown>).notifications !== null);
+  return validPreferences && typeof candidate.id === "string"
     && typeof candidate.name === "string"
     && typeof candidate.email === "string"
     && typeof candidate.createdAt === "string";
@@ -83,6 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
+  const updateUser = useCallback((updatedUser: AuthUser) => {
+    setUser(updatedUser);
+    setStatus("authenticated");
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     status,
@@ -96,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(responseUser(payload));
       setStatus("authenticated");
     },
+    updateUser,
     async logout() {
       await request("/logout", "POST");
       setUser(null);
@@ -105,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setStatus("unauthenticated");
     },
-  }), [user, status]);
+  }), [user, status, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

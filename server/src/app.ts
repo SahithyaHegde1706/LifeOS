@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import mongoose from "mongoose";
 import activitiesRoutes from "./routes/activities.routes.js";
+import calendarRoutes from "./routes/calendar.routes.js";
 import coachRoutes from "./routes/coach.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import goalsRoutes from "./routes/goals.routes.js";
@@ -10,6 +11,7 @@ import habitsRoutes from "./routes/habits.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import plannerRoutes from "./routes/planner.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 import { env } from "./config/env.js";
 
 const app = express();
@@ -23,6 +25,8 @@ app.use("/api/habits", habitsRoutes);
 app.use("/api/goals", goalsRoutes);
 app.use("/api/planner", plannerRoutes);
 app.use("/api/notifications", notificationsRoutes);
+app.use("/api/calendar", calendarRoutes);
+app.use("/api/settings", settingsRoutes);
 app.use("/api/coach", coachRoutes);
 app.use("/api", healthRoutes);
 app.use((_request, response) => {

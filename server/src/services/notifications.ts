@@ -4,6 +4,7 @@ import Habit from "../models/habit.model.js";
 import HabitCompletion from "../models/habit-completion.model.js";
 import Notification from "../models/notification.model.js";
 import PlannerTask from "../models/planner-task.model.js";
+import User from "../models/user.model.js";
 
 export type NotificationType = "habit_reminder" | "goal_upcoming" | "goal_overdue" | "planner_task";
 export type RelatedEntityType = "Habit" | "Goal" | "PlannerTask";
@@ -15,6 +16,16 @@ export type ReminderCandidate = {
   eventKey: string;
   scheduledFor?: Date;
 };
+
+export type ReminderPreferences = { habits?: boolean; goals?: boolean; planner?: boolean };
+
+export function filterReminderCandidates(candidates: ReminderCandidate[], preferences: ReminderPreferences = {}): ReminderCandidate[] {
+  return candidates.filter((candidate) => {
+    if (candidate.type === "habit_reminder") return preferences.habits !== false;
+    if (candidate.type === "planner_task") return preferences.planner !== false;
+    return preferences.goals !== false;
+  });
+}
 
 export type ReminderSources = {
   habits: { _id: Types.ObjectId; title: string; frequency: string; selectedDays?: number[]; createdAt: Date }[];
@@ -234,16 +245,20 @@ export async function generateReminderNotifications(
   const today = dateKeyInZone(now, timezone);
   const weekStart = mondayWeekStart(today);
   const tomorrow = shiftDateKey(today, 1);
-  const [habits, goals, tasks] = await Promise.all([
+  const [habits, goals, tasks, account] = await Promise.all([
     Habit.find({ user, isActive: true }).select("title frequency selectedDays createdAt").limit(100).lean(),
     Goal.find({ user, status: "Active" }).select("title targetDate").limit(100).lean(),
     PlannerTask.find({ user, dateKey: { $in: [today, tomorrow] }, isCompleted: false }).select("title dateKey startTime isCompleted").limit(200).lean(),
+    User.findById(user).select("preferences.notifications").lean(),
   ]);
   const habitIds = habits.map((habit) => habit._id);
   const completions = habitIds.length
     ? await HabitCompletion.find({ user, habit: { $in: habitIds }, dateKey: { $gte: weekStart, $lte: today }, completed: true }).select("habit dateKey completed").lean()
     : [];
-  const candidates = buildReminderCandidates({ habits: habits as never, goals: goals as never, tasks: tasks as never, completions: completions as never }, now, timezone);
+  const candidates = filterReminderCandidates(
+    buildReminderCandidates({ habits: habits as never, goals: goals as never, tasks: tasks as never, completions: completions as never }, now, timezone),
+    account?.preferences?.notifications,
+  );
   for (const candidate of candidates) await repository.createIfMissing(userId, candidate);
 }
 
