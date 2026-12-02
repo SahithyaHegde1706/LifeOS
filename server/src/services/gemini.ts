@@ -139,7 +139,8 @@ export class GeminiProvider {
     if (!response.ok) {
       if (response.status === 429) throw new CoachServiceError("The AI coach is busy. Please wait a moment and try again.", 429);
       if (response.status === 401 || response.status === 403) throw new CoachServiceError("AI coaching could not authenticate with Gemini. Check the server configuration.", 503);
-      throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again.", response.status >= 500 ? 502 : 502);
+      if (response.status === 503) throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again shortly.", 503);
+      throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again.", 502);
     }
     let payload: unknown;
     try { payload = await response.json(); } catch { throw new CoachServiceError("The AI coach returned an unreadable response. Please try again.", 502); }

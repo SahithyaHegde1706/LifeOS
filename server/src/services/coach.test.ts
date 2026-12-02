@@ -130,6 +130,9 @@ test("Gemini reports missing configuration, timeouts, and provider rate limits c
   const throttled = new GeminiProvider("key", "model", async () => responseFor({}, 429));
   await assert.rejects(() => throttled.createReply("context", [], "Hello"), (error: unknown) => error instanceof CoachServiceError && error.status === 429);
 
+  const unavailable = new GeminiProvider("key", "model", async () => responseFor({ error: { status: "UNAVAILABLE" } }, 503));
+  await assert.rejects(() => unavailable.createReply("context", [], "Hello"), (error: unknown) => error instanceof CoachServiceError && error.status === 503);
+
   const badKey = new GeminiProvider("invalid-key", "model", async () => responseFor({}, 403));
   await assert.rejects(() => badKey.createReply("context", [], "Hello"), (error: unknown) => error instanceof CoachServiceError && error.status === 503);
 });
@@ -168,6 +171,38 @@ test("conversation queries are scoped by owner and chat uses the authenticated i
     assert.equal(payload.data.reply, "Coach reply to: What next?");
     assert.equal(payload.data.messages.length, 2);
     assert.deepEqual(seenUsers, [userId]);
+  });
+});
+
+test("coach chat enforces the message-length limit and per-user rate limit", async () => {
+  let providerCalls = 0;
+  const provider = {
+    isConfigured: true,
+    async createSummary() { return { overview: "Summary.", priorities: [], recommendations: [] }; },
+    async createReply() { providerCalls += 1; return "Reply."; },
+  };
+  const handler = createCoachRouter({
+    authenticate: requireAuth,
+    provider,
+    conversations: memoryRepository(),
+    loadContext: async (_owner, today) => emptyContext(today),
+    now: () => new Date("2026-12-02T12:00:00.000Z"),
+  });
+  const token = jwt.sign({}, process.env.JWT_SECRET!, { subject: userId, issuer: "lifeos", algorithm: "HS256" });
+  await withRouter(handler, async (origin) => {
+    const headers = { "content-type": "application/json", cookie: `lifeos_token=${token}` };
+    const tooLong = await fetch(`${origin}/chat`, { method: "POST", headers, body: JSON.stringify({ message: "x".repeat(2001) }) });
+    assert.equal(tooLong.status, 400);
+    assert.equal(providerCalls, 0);
+
+    for (let request = 0; request < 12; request += 1) {
+      const accepted = await fetch(`${origin}/chat`, { method: "POST", headers, body: JSON.stringify({ message: "x".repeat(request === 0 ? 2000 : 1) }) });
+      assert.equal(accepted.status, 200);
+    }
+    const limited = await fetch(`${origin}/chat`, { method: "POST", headers, body: JSON.stringify({ message: "One more" }) });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get("retry-after"), "600");
+    assert.equal(providerCalls, 12);
   });
 });
 
