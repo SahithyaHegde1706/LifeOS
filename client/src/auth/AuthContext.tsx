@@ -98,6 +98,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("authenticated");
   }, []);
 
+  const expireSession = useCallback(() => {
+    setUser(null);
+    setStatus("unauthenticated");
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     status,
@@ -117,11 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setStatus("unauthenticated");
     },
-    expireSession() {
-      setUser(null);
-      setStatus("unauthenticated");
-    },
-  }), [user, status, updateUser]);
+    expireSession,
+  }), [user, status, updateUser, expireSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
