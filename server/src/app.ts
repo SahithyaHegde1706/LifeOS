@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import mongoose from "mongoose";
 import activitiesRoutes from "./routes/activities.routes.js";
+import coachRoutes from "./routes/coach.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import goalsRoutes from "./routes/goals.routes.js";
 import habitsRoutes from "./routes/habits.routes.js";
@@ -20,6 +21,7 @@ app.use("/api/activities", activitiesRoutes);
 app.use("/api/habits", habitsRoutes);
 app.use("/api/goals", goalsRoutes);
 app.use("/api/planner", plannerRoutes);
+app.use("/api/coach", coachRoutes);
 app.use("/api", healthRoutes);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Not Found" });
