@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -11,164 +11,132 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useAuth } from "../auth/AuthContext";
+import { ApiError } from "../api/client";
+import {
+  calculateAnalytics,
+  categoryColor,
+  fetchAnalyticsData,
+  formatDate,
+  formatHours,
+  localDateKey,
+  type AnalyticsData,
+  type DateRange,
+} from "../analytics/analyticsData";
 import AppIcon from "./AppIcon";
 
-type Range = 7 | 30 | 90;
-type DailySample = { date: string; hours: number; tasks: number; habits: number };
-
-const ranges: Range[] = [7, 30, 90];
-const categories = [
-  { name: "Work", hours: 62, color: "#a18bff" },
-  { name: "Learning", hours: 28, color: "#77aaf2" },
-  { name: "Fitness", hours: 18, color: "#69c89e" },
-  { name: "Personal", hours: 21, color: "#d891c8" },
-  { name: "Other", hours: 11, color: "#d4ae6a" },
-];
-const habits = [
-  { name: "Morning movement", completed: 27 },
-  { name: "Daily planning", completed: 26 },
-  { name: "Practice Spanish", completed: 24 },
-  { name: "Journal", completed: 22 },
-  { name: "Read 20 pages", completed: 18 },
-];
-const goals = [
-  { name: "Build my portfolio", status: "Active", progress: 68 },
-  { name: "Finish a UX course", status: "Active", progress: 52 },
-  { name: "Run my first 10K", status: "Completed", progress: 100 },
-  { name: "Read twelve books", status: "Active", progress: 41 },
-  { name: "Create a morning routine", status: "Completed", progress: 100 },
-];
-
-function localDateString(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function createDailySamples(): DailySample[] {
-  const today = new Date();
-  return Array.from({ length: 90 }, (_, index) => {
-    const daysAgo = 89 - index;
-    const date = new Date(today);
-    date.setDate(today.getDate() - daysAgo);
-    const weekdayBoost = [0.2, 1.5, 1.1, 1.8, 1.3, 0.6, 0.1][date.getDay()];
-    const variation = ((index * 17) % 13) / 10;
-    const habitCount = daysAgo < 7 ? 3 + (index % 3) : 2 + ((index * 7 + 3) % 4);
-    return {
-      date: localDateString(date),
-      hours: Math.round((3.1 + weekdayBoost + variation) * 10) / 10,
-      tasks: 3 + ((index * 5 + 2) % 6),
-      habits: habitCount,
-    };
-  });
-}
-
-const dailySamples = createDailySamples();
-const totalHabitCompletions = habits.reduce((total, habit) => total + habit.completed, 0);
-const habitCompletionRate = Math.round((totalHabitCompletions / (habits.length * 30)) * 100);
-const activeGoals = goals.filter((goal) => goal.status === "Active");
-const completedGoals = goals.filter((goal) => goal.status === "Completed");
-const averageGoalProgress = Math.round(goals.reduce((total, goal) => total + goal.progress, 0) / goals.length);
-const mostConsistentHabit = habits.reduce((best, habit) => habit.completed > best.completed ? habit : best);
-const leastConsistentHabit = habits.reduce((least, habit) => habit.completed < least.completed ? habit : least);
-const mostProductiveCategory = categories.reduce((best, category) => category.hours > best.hours ? category : best);
-const categoryTotalHours = categories.reduce((total, category) => total + category.hours, 0);
-const weeklyHabitTrend = dailySamples.slice(-7).map((sample) => ({
-  day: new Date(`${sample.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" }),
-  rate: Math.round((sample.habits / habits.length) * 100),
-}));
-
-function formatHours(hours: number) {
-  return Number.isInteger(hours) ? `${hours}h` : `${hours.toFixed(1)}h`;
-}
-
-function formatDate(value: string) {
-  return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-function rangeDelta(current: number, previous: number) {
-  if (previous === 0) return null;
-  return Math.round(((current - previous) / previous) * 100);
-}
+const ranges: DateRange[] = [7, 30, 90];
 
 function AnalyticsPage() {
-  const [range, setRange] = useState<Range>(7);
+  const { expireSession } = useAuth();
+  const [range, setRange] = useState<DateRange>(7);
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
-  const chartData = useMemo(() => dailySamples.slice(-range).map((sample) => ({
-    ...sample,
-    label: formatDate(sample.date),
-  })), [range]);
-  const currentMonth = dailySamples.slice(-30);
-  const previousMonth = dailySamples.slice(-60, -30);
-  const totalProductiveHours = currentMonth.reduce((total, sample) => total + sample.hours, 0);
-  const previousProductiveHours = previousMonth.reduce((total, sample) => total + sample.hours, 0);
-  const tasksCompleted = currentMonth.reduce((total, sample) => total + sample.tasks, 0);
-  const previousTasksCompleted = previousMonth.reduce((total, sample) => total + sample.tasks, 0);
-  const productiveHourTrend = rangeDelta(totalProductiveHours, previousProductiveHours);
-  const taskTrend = rangeDelta(tasksCompleted, previousTasksCompleted);
-  const bestDay = dailySamples.reduce((best, sample) => sample.hours > best.hours ? sample : best);
-  const currentStreak = [...dailySamples].reverse().findIndex((sample) => sample.habits < 3);
-  const streakDays = currentStreak < 0 ? dailySamples.length : currentStreak;
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchAnalyticsData()
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setError(requestError instanceof ApiError
+          ? requestError.message
+          : "Something went wrong. Please try again.");
+        if (requestError instanceof ApiError && requestError.status === 401) expireSession();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [expireSession, retryCount]);
 
-  const insights = [
-    { icon: "analytics" as const, label: "Most productive day", value: `${formatDate(bestDay.date)} · ${formatHours(bestDay.hours)} focused` },
-    { icon: "activities" as const, label: "Leading category", value: `${mostProductiveCategory.name} · ${Math.round((mostProductiveCategory.hours / categoryTotalHours) * 100)}% of tracked time` },
-    { icon: "habits" as const, label: "Most consistent habit", value: `${mostConsistentHabit.name} · ${mostConsistentHabit.completed} of 30 days` },
-    { icon: "spark" as const, label: "Worth a little attention", value: `${leastConsistentHabit.name} · ${leastConsistentHabit.completed} of 30 days` },
-  ];
+  const today = localDateKey(new Date());
+  const analytics = useMemo(
+    () => data ? calculateAnalytics(data, range, today) : null,
+    [data, range, today],
+  );
+  const categoryChart = analytics?.categoryData
+    .map((category, index) => ({ ...category, color: categoryColor(index) }))
+    .filter((category) => category.minutes > 0) ?? [];
+
+  if (loading) {
+    return <div className="analytics-page analytics-feedback" role="status">Loading your analytics…</div>;
+  }
+
+  if (error || !analytics) {
+    return (
+      <div className="analytics-page analytics-feedback" role="alert">
+        <p>{error || "Analytics data is unavailable."}</p>
+        <button type="button" className="button button-quiet button-small" onClick={() => setRetryCount((count) => count + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const hasActivities = analytics.selectedActivityCount > 0;
+  const hasHabits = analytics.activeHabitCount > 0;
+  const hasGoals = analytics.goals.length > 0;
+  const bestHabitStreak = analytics.habitConsistency.reduce<
+    (typeof analytics.habitConsistency)[number] | null
+  >((best, habit) => !best || habit.streak > best.streak ? habit : best, null);
 
   return (
     <div className="analytics-page">
-      <div className="analytics-sample-notice"><span className="sample-indicator" /><strong>Illustrative sample analytics</strong><span>Not yet connected to your Activities, Habits, or Goals records.</span></div>
-
       <header className="analytics-page-heading">
         <div>
           <span className="app-kicker">PATTERNS THAT MOVE YOU FORWARD</span>
           <h2>Analytics &amp; Insights</h2>
           <p>A considered view of your time, habits, and goals.</p>
         </div>
-        <span className="analytics-period-label"><AppIcon name="calendar" size={14} /> Sample period · last 30 days</span>
+        <span className="analytics-period-label">
+          <AppIcon name="calendar" size={14} /> Selected period · last {range} days
+        </span>
       </header>
 
-      <section className="analytics-overview-grid" aria-label="Illustrative analytics overview">
+      <section className="analytics-overview-grid" aria-label="Productivity overview">
         <article className="analytics-overview-card">
-          <div className="analytics-card-top"><span>Total productive hours</span><i className="analytics-icon analytics-icon-violet"><AppIcon name="clock" size={16} /></i></div>
-          <strong className="analytics-overview-value">{formatHours(totalProductiveHours)}</strong>
-          <div className="analytics-trend-row"><span className={productiveHourTrend !== null && productiveHourTrend >= 0 ? "analytics-trend-up" : "analytics-trend-down"}>{productiveHourTrend !== null && productiveHourTrend >= 0 ? "↗" : "↘"} {Math.abs(productiveHourTrend ?? 0)}%</span><span>vs. previous 30 days</span></div>
+          <div className="analytics-card-top"><span>Total activities</span><i className="analytics-icon analytics-icon-violet"><AppIcon name="activities" size={16} /></i></div>
+          <strong className="analytics-overview-value">{analytics.allTimeActivityCount}</strong>
+          <div className="analytics-trend-row"><span>All-time recorded activities</span></div>
         </article>
         <article className="analytics-overview-card">
-          <div className="analytics-card-top"><span>Tasks completed</span><i className="analytics-icon analytics-icon-blue"><AppIcon name="check" size={16} /></i></div>
-          <strong className="analytics-overview-value">{tasksCompleted}</strong>
-          <div className="analytics-trend-row"><span className={taskTrend !== null && taskTrend >= 0 ? "analytics-trend-up" : "analytics-trend-down"}>{taskTrend !== null && taskTrend >= 0 ? "↗" : "↘"} {Math.abs(taskTrend ?? 0)}%</span><span>vs. previous 30 days</span></div>
+          <div className="analytics-card-top"><span>Total time spent</span><i className="analytics-icon analytics-icon-blue"><AppIcon name="clock" size={16} /></i></div>
+          <strong className="analytics-overview-value">{formatHours(analytics.allTimeActivityMinutes)}</strong>
+          <div className="analytics-trend-row"><span>All-time recorded activity time</span></div>
         </article>
         <article className="analytics-overview-card">
-          <div className="analytics-card-top"><span>Habit completion rate</span><i className="analytics-icon analytics-icon-green"><AppIcon name="habits" size={16} /></i></div>
-          <strong className="analytics-overview-value">{habitCompletionRate}<small>%</small></strong>
-          <div className="analytics-overview-progress"><span style={{ width: `${habitCompletionRate}%` }} /></div>
-          <div className="analytics-trend-row"><span>Across {habits.length} sample habits</span></div>
+          <div className="analytics-card-top"><span>Average daily activity time</span><i className="analytics-icon analytics-icon-green"><AppIcon name="analytics" size={16} /></i></div>
+          <strong className="analytics-overview-value">{formatHours(analytics.averageDailyMinutes)}</strong>
+          <div className="analytics-trend-row"><span>Across the selected {range} days</span></div>
         </article>
         <article className="analytics-overview-card">
-          <div className="analytics-card-top"><span>Active goals</span><i className="analytics-icon analytics-icon-pink"><AppIcon name="goals" size={16} /></i></div>
-          <strong className="analytics-overview-value">{activeGoals.length}</strong>
-          <div className="analytics-trend-row"><span>{completedGoals.length} completed</span><span>of {goals.length} sample goals</span></div>
+          <div className="analytics-card-top"><span>Planner tasks completed</span><i className="analytics-icon analytics-icon-pink"><AppIcon name="check" size={16} /></i></div>
+          <strong className="analytics-overview-value">{analytics.completedPlannerTasks}</strong>
+          <div className="analytics-trend-row"><span>In the selected {range} days</span></div>
         </article>
       </section>
 
       <section className="analytics-main-grid" aria-label="Productivity and time distribution">
         <article className="analytics-panel analytics-productivity-panel">
           <div className="analytics-panel-heading">
-            <div><h3>Productivity trends</h3><p>Illustrative focused hours by day</p></div>
+            <div><h3>Productivity trends</h3><p>Recorded activity time by day</p></div>
             <div className="analytics-range-tabs" role="group" aria-label="Productivity chart date range">
               {ranges.map((days) => (
                 <button key={days} type="button" className={range === days ? "analytics-range-active" : ""} aria-pressed={range === days} onClick={() => setRange(days)}>{days}D</button>
               ))}
             </div>
           </div>
-          <div className="analytics-chart-summary"><strong>{formatHours(chartData.reduce((total, sample) => total + sample.hours, 0))}</strong><span>productive hours in selected range</span></div>
+          <div className="analytics-chart-summary"><strong>{formatHours(analytics.selectedActivityMinutes)}</strong><span>tracked in selected range · {analytics.selectedActivityCount} activities</span></div>
           <div className="analytics-productivity-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 7, left: -18, bottom: 0 }}>
+              <AreaChart data={analytics.chartData} margin={{ top: 10, right: 7, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="analyticsProductivityFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#9b83ff" stopOpacity={0.28} />
@@ -181,50 +149,54 @@ function AnalyticsPage() {
                 <Tooltip
                   contentStyle={{ background: "#1b1923", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, color: "#f3f1fa", fontSize: 10 }}
                   labelStyle={{ color: "#aaa5b7" }}
-                  formatter={(value) => [`${value} hours`, "Productive time"]}
+                  formatter={(value) => [`${value} hours`, "Recorded activity"]}
                 />
-                <Area type="monotone" dataKey="hours" name="Productive time" stroke="#a18bff" strokeWidth={2} fill="url(#analyticsProductivityFill)" activeDot={{ r: 4, fill: "#c5b8ff", stroke: "#17151e", strokeWidth: 2 }} />
+                <Area type="monotone" dataKey="hours" name="Recorded activity" stroke="#a18bff" strokeWidth={2} fill="url(#analyticsProductivityFill)" activeDot={{ r: 4, fill: "#c5b8ff", stroke: "#17151e", strokeWidth: 2 }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="analytics-chart-legend"><span><i /> Daily productive hours</span><span>{range} day view</span></div>
+          <div className="analytics-chart-legend"><span><i /> Daily recorded activity hours</span><span>{range} day view</span></div>
         </article>
 
         <article className="analytics-panel analytics-distribution-panel">
-          <div className="analytics-panel-heading"><div><h3>Time distribution</h3><p>Illustrative hours by category</p></div><span className="analytics-sample-tag">SAMPLE</span></div>
+          <div className="analytics-panel-heading"><div><h3>Activity categories</h3><p>Count and time by category</p></div></div>
           <div className="analytics-donut-wrap">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={categories} dataKey="hours" nameKey="name" innerRadius="63%" outerRadius="84%" paddingAngle={3} stroke="none">
-                  {categories.map((category) => <Cell key={category.name} fill={category.color} />)}
+                <Pie data={categoryChart} dataKey="minutes" nameKey="name" innerRadius="63%" outerRadius="84%" paddingAngle={3} stroke="none">
+                  {categoryChart.map((category) => <Cell key={category.name} fill={category.color} />)}
                 </Pie>
                 <Tooltip
                   contentStyle={{ background: "#1b1923", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, color: "#f3f1fa", fontSize: 10 }}
-                  formatter={(value) => [`${value} hours`, "Tracked"]}
+                  formatter={(value, _name, item) => [`${formatHours(Number(value))} · ${item.payload.count} activities`, item.payload.name]}
                 />
               </PieChart>
             </ResponsiveContainer>
-            <div className="analytics-donut-center"><strong>{categoryTotalHours}h</strong><span>Total tracked</span></div>
+            <div className="analytics-donut-center"><strong>{formatHours(analytics.selectedActivityMinutes)}</strong><span>Selected period</span></div>
           </div>
           <div className="analytics-category-legend">
-            {categories.map((category) => (
-              <div key={category.name}><span><i style={{ background: category.color }} />{category.name}</span><strong>{category.hours}h <small>{Math.round((category.hours / categoryTotalHours) * 100)}%</small></strong></div>
+            {analytics.categoryData.map((category, index) => (
+              <div key={category.name}>
+                <span><i style={{ background: categoryColor(index) }} />{category.name}</span>
+                <strong>{category.count} · {formatHours(category.minutes)} <small>{category.percentage}%</small></strong>
+              </div>
             ))}
+            {!hasActivities && <p className="analytics-empty-note">No activities recorded in this period.</p>}
           </div>
         </article>
       </section>
 
       <section className="analytics-lower-grid" aria-label="Habit and goal analytics">
         <article className="analytics-panel analytics-habits-panel">
-          <div className="analytics-panel-heading"><div><h3>Habit analytics</h3><p>Sample consistency across the last 30 days</p></div><span className="analytics-sample-tag">HABITS</span></div>
+          <div className="analytics-panel-heading"><div><h3>Habit analytics</h3><p>Scheduled completions in the selected period</p></div><span className="analytics-data-tag">{analytics.activeHabitCount} ACTIVE</span></div>
           <div className="analytics-habit-summary">
-            <div><span>Overall completion</span><strong>{habitCompletionRate}%</strong></div>
-            <div><span>Current streak</span><strong>{streakDays}<small> days</small></strong></div>
-            <div><span>Most consistent</span><strong className="analytics-habit-name">{mostConsistentHabit.name}</strong></div>
+            <div><span>Period completion</span><strong>{analytics.habitCompletionRate === null ? "—" : `${analytics.habitCompletionRate}%`}</strong></div>
+            <div><span>Best current streak</span><strong>{bestHabitStreak?.streak ?? "—"}{bestHabitStreak && <small> {bestHabitStreak.streakUnit}</small>}</strong></div>
+            <div><span>Scheduled checks</span><strong>{analytics.totalHabitCompletions}<small> / {analytics.totalHabitExpected}</small></strong></div>
           </div>
           <div className="analytics-habit-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={weeklyHabitTrend} margin={{ top: 8, right: 5, left: -20, bottom: 0 }}>
+              <AreaChart data={analytics.habitTrend} margin={{ top: 8, right: 5, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="analyticsHabitFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#68c89e" stopOpacity={0.24} />
@@ -232,63 +204,72 @@ function AnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="rgba(255,255,255,.07)" strokeDasharray="3 5" />
-                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#85818f", fontSize: 9 }} />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#85818f", fontSize: 9 }} interval="preserveStartEnd" minTickGap={23} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#777381", fontSize: 8 }} tickFormatter={(value: number) => `${value}%`} domain={[0, 100]} />
-                <Tooltip contentStyle={{ background: "#1b1923", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, color: "#f3f1fa", fontSize: 10 }} formatter={(value) => [`${value}%`, "Completion"]} />
-                <Area type="monotone" dataKey="rate" name="Completion" stroke="#69c89e" strokeWidth={2} fill="url(#analyticsHabitFill)" activeDot={{ r: 4, fill: "#a0e2bf", stroke: "#17151e", strokeWidth: 2 }} />
+                <Tooltip contentStyle={{ background: "#1b1923", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, color: "#f3f1fa", fontSize: 10 }} formatter={(value) => [`${value}%`, "Scheduled completion"]} />
+                <Area type="monotone" dataKey="rate" name="Completion" stroke="#69c89e" strokeWidth={2} fill="url(#analyticsHabitFill)" connectNulls={false} activeDot={{ r: 4, fill: "#a0e2bf", stroke: "#17151e", strokeWidth: 2 }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <div className="analytics-habit-list">
-            {habits.map((habit) => (
-              <div className="analytics-habit-row" key={habit.name}>
-                <span>{habit.name}</span><div className="analytics-mini-track"><i style={{ width: `${Math.round((habit.completed / 30) * 100)}%` }} /></div><strong>{Math.round((habit.completed / 30) * 100)}%</strong>
+            {analytics.habitConsistency.map((habit) => (
+              <div className="analytics-habit-row" key={habit.id}>
+                <span title={habit.name}>{habit.name}</span>
+                <div className="analytics-mini-track"><i style={{ width: `${habit.rate}%` }} /></div>
+                <strong>{habit.expected ? `${habit.rate}%` : "—"}</strong>
               </div>
             ))}
+            {!hasHabits && <p className="analytics-empty-note">No active habits to analyze.</p>}
           </div>
         </article>
 
         <article className="analytics-panel analytics-goals-panel">
-          <div className="analytics-panel-heading"><div><h3>Goal analytics</h3><p>Illustrative progress across your goals</p></div><span className="analytics-sample-tag">GOALS</span></div>
+          <div className="analytics-panel-heading"><div><h3>Goal analytics</h3><p>Progress and milestones from your goals</p></div><span className="analytics-data-tag">{analytics.goals.length} GOALS</span></div>
           <div className="analytics-goal-stats">
-            <div><span>Total goals</span><strong>{goals.length}</strong></div>
-            <div><span>Active</span><strong>{activeGoals.length}</strong></div>
-            <div><span>Completed</span><strong>{completedGoals.length}</strong></div>
-            <div><span>Avg. progress</span><strong>{averageGoalProgress}%</strong></div>
+            <div><span>Total goals</span><strong>{analytics.goals.length}</strong></div>
+            <div><span>Active</span><strong>{analytics.activeGoalCount}</strong></div>
+            <div><span>Completed</span><strong>{analytics.completedGoalCount}</strong></div>
+            <div><span>Avg. progress</span><strong>{analytics.averageGoalProgress === null ? "—" : `${analytics.averageGoalProgress}%`}</strong></div>
           </div>
           <div className="analytics-goal-progress-list">
-            {goals.map((goal) => (
-              <div className="analytics-goal-row" key={goal.name}>
-                <div><strong>{goal.name}</strong><span>{goal.status}</span></div>
-                <div className="analytics-goal-track"><i style={{ width: `${goal.progress}%` }} /></div>
-                <b>{goal.progress}%</b>
+            {analytics.goals.map((goal) => (
+              <div className="analytics-goal-row" key={goal.id}>
+                <div><strong title={goal.title}>{goal.title}</strong><span>{goal.status} · due {formatDate(goal.targetDate)}</span></div>
+                <div className="analytics-goal-track"><i style={{ width: `${Math.min(100, Math.max(0, goal.progress.percentage))}%` }} /></div>
+                <b>{goal.progress.percentage}%</b>
               </div>
             ))}
+            {!hasGoals && <p className="analytics-empty-note">No goals to analyze.</p>}
           </div>
           <div className="analytics-goal-breakdown">
-            <span>Goal status breakdown</span>
-            <div className="analytics-goal-stacked" aria-label={`${activeGoals.length} active, ${completedGoals.length} completed`}>
-              <i style={{ width: `${(activeGoals.length / goals.length) * 100}%` }} />
-              <i style={{ width: `${(completedGoals.length / goals.length) * 100}%` }} />
+            <span>Milestones · {analytics.milestoneCompleted} completed of {analytics.milestoneTotal}</span>
+            <div className="analytics-goal-stacked" aria-label={`${analytics.activeGoalCount} active, ${analytics.completedGoalCount} completed`}>
+              <i style={{ width: `${analytics.goals.length ? (analytics.activeGoalCount / analytics.goals.length) * 100 : 0}%` }} />
+              <i style={{ width: `${analytics.goals.length ? (analytics.completedGoalCount / analytics.goals.length) * 100 : 0}%` }} />
             </div>
-            <div><span><i className="analytics-status-active" />Active · {activeGoals.length}</span><span><i className="analytics-status-complete" />Completed · {completedGoals.length}</span></div>
+            <div>
+              <span><i className="analytics-status-active" />Upcoming · {analytics.upcomingGoals.length}</span>
+              <span><i className="analytics-status-complete" />Overdue · {analytics.overdueGoalCount}</span>
+            </div>
           </div>
         </article>
       </section>
 
       <section className="analytics-insights-section" aria-labelledby="analytics-insights-title">
-        <div className="analytics-insights-heading"><div><span className="app-kicker">SMALL CLUES, USEFUL DIRECTION</span><h3 id="analytics-insights-title">Productivity insights</h3><p>Simple observations calculated from the illustrative sample data.</p></div><span className="analytics-rule-badge"><AppIcon name="spark" size={13} /> Rule-based</span></div>
+        <div className="analytics-insights-heading">
+          <div><span className="app-kicker">SMALL CLUES, USEFUL DIRECTION</span><h3 id="analytics-insights-title">Productivity insights</h3><p>Observations appear when your recorded data supports them.</p></div>
+          <span className="analytics-rule-badge"><AppIcon name="spark" size={13} /> Data-driven</span>
+        </div>
         <div className="analytics-insights-grid">
-          {insights.map((insight) => (
-            <article className="analytics-insight-card" key={insight.label}>
+          {analytics.insights.map((insight) => (
+            <article className="analytics-insight-card" key={`${insight.label}-${insight.value}`}>
               <span className="analytics-insight-icon"><AppIcon name={insight.icon} size={16} /></span>
               <div><span>{insight.label}</span><strong>{insight.value}</strong></div>
             </article>
           ))}
+          {!analytics.insights.length && <p className="analytics-empty-note">More activity history is needed before insights can be shown.</p>}
         </div>
       </section>
-
-      <p className="analytics-disclaimer">Every chart, metric, and insight on this page is illustrative sample data. Analytics are not yet connected to your actual activity, habit, or goal records.</p>
     </div>
   );
 }
