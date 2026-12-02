@@ -9,6 +9,7 @@ import goalsRoutes from "./routes/goals.routes.js";
 import habitsRoutes from "./routes/habits.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import plannerRoutes from "./routes/planner.routes.js";
+import notificationsRoutes from "./routes/notifications.routes.js";
 import { env } from "./config/env.js";
 
 const app = express();
@@ -21,6 +22,7 @@ app.use("/api/activities", activitiesRoutes);
 app.use("/api/habits", habitsRoutes);
 app.use("/api/goals", goalsRoutes);
 app.use("/api/planner", plannerRoutes);
+app.use("/api/notifications", notificationsRoutes);
 app.use("/api/coach", coachRoutes);
 app.use("/api", healthRoutes);
 app.use((_request, response) => {

@@ -11,6 +11,7 @@ const PlannerPage = lazy(() => import("./components/PlannerPage"));
 const AnalyticsPage = lazy(() => import("./components/AnalyticsPage"));
 const CoachPage = lazy(() => import("./components/CoachPage"));
 const SimulatorPage = lazy(() => import("./components/SimulatorPage"));
+const NotificationsPage = lazy(() => import("./components/NotificationsPage"));
 const AuthPage = lazy(() => import("./components/AuthPages"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
@@ -67,6 +68,7 @@ function App() {
                 <Route path="planner" element={<PlannerPage />} />
                 <Route path="analytics" element={<AnalyticsPage />} />
                 <Route path="coach" element={<CoachPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
                 {comingSoonRoutes.map(({ path, title, description }) => (
                   <Route
                     key={path}
