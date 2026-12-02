@@ -37,13 +37,9 @@ function AuthPage({ mode }: { mode: AuthMode }) {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">
-        <Link className="auth-brand" to="/" aria-label="LifeOS home">
-          <span className="app-brand-mark"><span /></span>
-          <span>life<span>os</span></span>
-        </Link>
-        <span className="app-kicker">{isRegister ? "A CLEARER VIEW STARTS HERE" : "WELCOME BACK TO LIFEOS"}</span>
+        {!isRegister && <span className="app-kicker">WELCOME BACK TO LIFEOS</span>}
         <h1 id="auth-title">{isRegister ? "Create your account" : "Sign in to LifeOS"}</h1>
-        <p className="auth-intro">{isRegister ? "Make a little space for the life you’re building." : "Pick up where you left off, one step at a time."}</p>
+        {isRegister && <p className="auth-intro">Make a little space for the life you’re building.</p>}
 
         <form className="auth-form" onSubmit={submit}>
           {isRegister && (
