@@ -604,7 +604,6 @@ function HabitsPage() {
 
   return (
     <div className="habits-page">
-      <div className="habits-session-notice"><span className="sample-indicator" /><span><strong>Saved to your account</strong> Habits and check-ins are securely stored with your LifeOS account.</span></div>
       {(loadError || actionError) && (
         <div className="activity-error-banner" role="alert">
           <span>{loadError || actionError}</span>
@@ -612,7 +611,7 @@ function HabitsPage() {
         </div>
       )}
       <section className="habits-page-heading" aria-labelledby="habits-title">
-        <div><span className="app-kicker">SMALL PROMISES, KEPT</span><h2 id="habits-title">Habits</h2><p>Build a rhythm that feels like yours.</p></div>
+        <div><h2 id="habits-title">Habits</h2><p>Build a rhythm that feels like yours.</p></div>
         <button type="button" className="habit-submit-button habit-add-button" onClick={openNewHabit} disabled={loading}><AppIcon name="plus" size={16} /> New habit</button>
       </section>
 

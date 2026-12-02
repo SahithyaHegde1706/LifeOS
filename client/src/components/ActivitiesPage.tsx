@@ -376,10 +376,8 @@ function ActivitiesPage() {
 
   return (
     <div className="activities-page">
-      <div className="activities-notice"><span className="sample-indicator" /><span><strong>Saved to your account</strong> Activities are securely stored with your LifeOS account.</span></div>
       <section className="activities-page-heading" aria-labelledby="activities-title">
         <div>
-          <span className="app-kicker">YOUR TIME, IN FOCUS</span>
           <h2 id="activities-title">Activities</h2>
           <p>Notice where your time goes, one moment at a time.</p>
         </div>

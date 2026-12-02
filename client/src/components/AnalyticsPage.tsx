@@ -91,7 +91,6 @@ function AnalyticsPage() {
     <div className="analytics-page">
       <header className="analytics-page-heading">
         <div>
-          <span className="app-kicker">PATTERNS THAT MOVE YOU FORWARD</span>
           <h2>Analytics &amp; Insights</h2>
           <p>A considered view of your time, habits, and goals.</p>
         </div>

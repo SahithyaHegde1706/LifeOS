@@ -310,7 +310,6 @@ export default function PlannerPage() {
   const completedCount = dailyTasks.filter((task) => task.isCompleted).length;
   const pendingCount = dailyTasks.length - completedCount;
   const completionPercent = dailyTasks.length ? Math.round((completedCount / dailyTasks.length) * 100) : 0;
-  const focusTask = dailyTasks.find((task) => task.isFocus);
   const overlaps = dailyTasks.flatMap((task, index) =>
     dailyTasks.slice(index + 1)
       .filter((other) => taskOverlaps(task, other))
@@ -490,7 +489,6 @@ export default function PlannerPage() {
 
   return (
     <section className="planner-page" aria-labelledby="planner-heading">
-      <div className="planner-session-notice"><span className="sample-indicator" /><strong>Saved to your account</strong><span>Your planner tasks are securely stored with your LifeOS account.</span></div>
       {(loadError || actionError) && (
         <div className="goal-error-banner" role="alert">
           <span>{loadError || actionError}</span>
@@ -500,7 +498,6 @@ export default function PlannerPage() {
 
       <header className="planner-page-heading">
         <div>
-          <span className="app-kicker">MAKE ROOM FOR WHAT MATTERS</span>
           <h2 id="planner-heading">Daily Planner</h2>
           <p>Shape your day with intention, one block at a time.</p>
         </div>
@@ -529,23 +526,6 @@ export default function PlannerPage() {
           <div><span>Completed</span><strong className="planner-completed-value">{completedCount}</strong></div>
           <div><span>Pending</span><strong>{pendingCount}</strong></div>
         </div>
-      </section>
-
-      <section className="planner-focus-section" aria-labelledby="planner-focus-title">
-        <div className="planner-focus-mark"><AppIcon name="spark" size={20} /></div>
-        <div className="planner-focus-content">
-          <span className="app-kicker">ONE THING THAT MATTERS</span>
-          <h3 id="planner-focus-title">{selectedDate === today ? "Today's focus" : "Selected day's focus"}</h3>
-          {focusTask ? (
-            <div className="planner-focus-task">
-              <strong>{focusTask.title}</strong>
-              <span>{formatTime(focusTask.startTime)} – {formatTime(focusTask.endTime)} · {focusTask.category}</span>
-            </div>
-          ) : (
-            <p className="planner-focus-empty">{dailyTasks.length ? "Choose an important task from your schedule to make it today's focus." : "Add a task to give your day a clear priority."}</p>
-          )}
-        </div>
-        {focusTask && <button type="button" className="planner-focus-clear" onClick={() => void toggleFocus(focusTask)} disabled={isSubmitting || loading || !!loadError}>Clear focus</button>}
       </section>
 
       <section className="planner-schedule-section" aria-labelledby="planner-schedule-title">

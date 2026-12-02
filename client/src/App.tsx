@@ -13,7 +13,6 @@ const CoachPage = lazy(() => import("./components/CoachPage"));
 const SimulatorPage = lazy(() => import("./components/SimulatorPage"));
 const NotificationsPage = lazy(() => import("./components/NotificationsPage"));
 const CalendarPage = lazy(() => import("./components/CalendarPage"));
-const SettingsPage = lazy(() => import("./components/SettingsPage"));
 const AuthPage = lazy(() => import("./components/AuthPages"));
 const LandingPage = lazy(() => import("./LandingPage"));
 
@@ -56,7 +55,6 @@ function App() {
                 <Route path="coach" element={<CoachPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="calendar" element={<CalendarPage />} />
-                <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

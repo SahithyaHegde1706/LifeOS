@@ -176,8 +176,7 @@ export default function CoachPage() {
 
   return (
     <div className="coach-page">
-      <div className="coach-preview-notice coach-live-notice"><span className="sample-indicator" /><strong>Connected to your LifeOS data</strong><span>AI guidance is generated from your records. Nothing is changed automatically.</span></div>
-      <header className="coach-page-heading"><div><span className="app-kicker">THOUGHTFUL GUIDANCE, GROUNDED IN YOUR GOALS</span><h2>AI Life Coach</h2><p>Reflect on your routines, find a next step, and keep moving at your own pace.</p></div><span className="coach-preview-badge"><AppIcon name="spark" size={14} /> Gemini AI</span></header>
+      <header className="coach-page-heading"><div><h2>AI Life Coach</h2><p>Reflect on your routines, find a next step, and keep moving at your own pace.</p></div><span className="coach-preview-badge"><AppIcon name="spark" size={14} /> Gemini AI</span></header>
 
       <section className="coach-daily-section" aria-labelledby="coach-daily-title">
         <div className="coach-section-heading"><div><span className="app-kicker">YOUR RECORDS · {localToday()}</span><h3 id="coach-daily-title">Your day, in perspective</h3></div><span className="coach-sample-tag">ACTUAL RECORDS + AI GUIDANCE</span></div>

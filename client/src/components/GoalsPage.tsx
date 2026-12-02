@@ -628,7 +628,6 @@ function GoalsPage() {
 
   return (
     <div className="goals-page">
-      <div className="goals-session-notice"><span className="sample-indicator" /><span><strong>Saved to your account</strong> Goals and milestones are securely stored with your LifeOS account.</span></div>
       {(loadError || actionError) && (
         <div className="goal-error-banner" role="alert">
           <span>{loadError || actionError}</span>
@@ -636,7 +635,7 @@ function GoalsPage() {
         </div>
       )}
       <section className="goals-page-heading" aria-labelledby="goals-title">
-        <div><span className="app-kicker">MAKE PROGRESS THAT MATTERS</span><h2 id="goals-title">Goals</h2><p>Keep your next milestone—and the bigger picture—in view.</p></div>
+        <div><h2 id="goals-title">Goals</h2><p>Keep your next milestone—and the bigger picture—in view.</p></div>
         <button type="button" className="goal-primary-button goal-add-button" onClick={openNewGoal} disabled={loading}><AppIcon name="plus" size={16} /> New goal</button>
       </section>
 

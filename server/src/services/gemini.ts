@@ -85,6 +85,52 @@ export function parseCoachReply(value: unknown): string {
 type GeminiResult = { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[] };
 type Fetcher = typeof fetch;
 
+const retryableProviderStatuses = new Set([429, 503]);
+const maxProviderRetries = 1;
+
+function retryDelay(response: Response, attempt: number): number | null {
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const requestedDelay = Number.isFinite(seconds)
+      ? seconds * 1000
+      : Date.parse(retryAfter) - Date.now();
+    // Do not retry early when Gemini asks for a longer cooldown.
+    if (!Number.isFinite(requestedDelay) || requestedDelay > 2_000) return null;
+    return Math.max(0, requestedDelay);
+  }
+  return 300 * (attempt + 1) + Math.floor(Math.random() * 200);
+}
+
+function logProviderFailure(response: Response, payload: unknown, retrying: boolean): void {
+  const error = isRecord(payload) && isRecord(payload.error) ? payload.error : undefined;
+  const code = typeof error?.code === "number" ? error.code : undefined;
+  const status = typeof error?.status === "string" ? error.status.slice(0, 40) : undefined;
+  const requestId = response.headers.get("x-goog-request-id")?.slice(0, 100);
+  console.warn("[AI Coach] Gemini request failed", {
+    httpStatus: response.status,
+    ...(code === undefined ? {} : { providerCode: code }),
+    ...(status ? { providerStatus: status } : {}),
+    ...(requestId ? { requestId } : {}),
+    retrying,
+  });
+}
+
+function logProviderConnectionFailure(error: unknown, timedOut: boolean): void {
+  const cause = isRecord(error) && isRecord(error.cause) ? error.cause : undefined;
+  const code = typeof cause?.code === "string" && /^[A-Z0-9_]{1,40}$/.test(cause.code) ? cause.code : undefined;
+  const name = isRecord(error) && typeof error.name === "string" ? error.name.slice(0, 40) : "UnknownError";
+  console.warn("[AI Coach] Gemini connection failed", {
+    kind: timedOut ? "timeout" : "network",
+    errorName: name,
+    ...(code ? { networkCode: code } : {}),
+  });
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 export class GeminiProvider {
   constructor(
     private readonly apiKey = env.geminiApiKey,
@@ -124,22 +170,34 @@ export class GeminiProvider {
     if (!this.apiKey) throw new CoachServiceError("AI coaching is not configured on the server yet.", 503);
     const timeout = AbortSignal.timeout(20_000);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    let response: Response;
-    try {
-      response = await this.fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
-        body: JSON.stringify(body),
-        signal: requestSignal,
-      });
-    } catch (error) {
-      if (requestSignal.aborted) throw new CoachServiceError("The AI coach took too long to respond. Please retry.", 504);
-      throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again.", 502);
+    let response: Response | undefined;
+    for (let attempt = 0; attempt <= maxProviderRetries; attempt += 1) {
+      try {
+        response = await this.fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+          body: JSON.stringify(body),
+          signal: requestSignal,
+        });
+      } catch (error) {
+        logProviderConnectionFailure(error, requestSignal.aborted);
+        if (requestSignal.aborted) throw new CoachServiceError("The AI coach took too long to respond. Please retry.", 504);
+        throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again.", 502);
+      }
+      if (response.ok) break;
+
+      let errorPayload: unknown;
+      try { errorPayload = await response.json(); } catch { errorPayload = undefined; }
+      const canRetry = attempt < maxProviderRetries && retryableProviderStatuses.has(response.status);
+      const delay = canRetry ? retryDelay(response, attempt) : null;
+      logProviderFailure(response, errorPayload, delay !== null);
+      if (delay === null) break;
+      await wait(delay);
     }
-    if (!response.ok) {
-      if (response.status === 429) throw new CoachServiceError("The AI coach is busy. Please wait a moment and try again.", 429);
-      if (response.status === 401 || response.status === 403) throw new CoachServiceError("AI coaching could not authenticate with Gemini. Check the server configuration.", 503);
-      if (response.status === 503) throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again shortly.", 503);
+    if (!response?.ok) {
+      if (response?.status === 429) throw new CoachServiceError("The AI coach is busy. Please wait a moment and try again.", 429);
+      if (response?.status === 401 || response?.status === 403) throw new CoachServiceError("AI coaching could not authenticate with Gemini. Check the server configuration.", 503);
+      if (response?.status === 503) throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again shortly.", 503);
       throw new CoachServiceError("The AI coach is temporarily unavailable. Please try again.", 502);
     }
     let payload: unknown;

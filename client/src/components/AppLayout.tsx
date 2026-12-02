@@ -27,7 +27,6 @@ const pageTitles: Record<string, string> = {
   "/simulator": "What-if Simulator",
   "/coach": "AI Coach",
   "/notifications": "Notifications",
-  "/settings": "Settings",
 };
 
 export default function AppLayout() {
@@ -111,19 +110,10 @@ export default function AppLayout() {
             >
               <AppIcon name={icon} />
               <span>{label}</span>
-              {label === "AI Coach" && <span className="nav-new-badge">NEW</span>}
             </NavLink>
           ))}
         </nav>
         <div className="app-sidebar-bottom">
-          <NavLink
-            to="/settings"
-            className={({ isActive }) => `app-nav-link${isActive ? " app-nav-active" : ""}`}
-            onClick={closeDrawer}
-          >
-            <AppIcon name="settings" />
-            <span>Settings</span>
-          </NavLink>
           <div className="app-sidebar-profile">
             <div className="profile-avatar">{initials}</div>
             <div><strong>{user?.name}</strong><span>{user?.email}</span></div>

@@ -77,11 +77,9 @@ export default function SimulatorPage() {
   return (
     <div className="simulator-page">
       <header className="simulator-page-heading">
-        <div><span className="app-kicker">PLAN WITH ROOM TO ADJUST</span><h2>What-if Simulator</h2><p>Try routine changes against your real planner, habits, and goals.</p></div>
+        <div><h2>What-if Simulator</h2><p>Try routine changes against your real planner, habits, and goals.</p></div>
         <button className="button button-quiet button-small simulator-reset" type="button" onClick={reset}><AppIcon name="close" size={14} /> Reset scenario</button>
       </header>
-
-      <aside className="simulator-note"><AppIcon name="spark" size={16} /><span>Everything here is temporary. Scenario edits stay in this page and never update your saved LifeOS records.</span></aside>
 
       <section className="simulator-context-grid" aria-label="Routine baseline context">
         <article className="simulator-context-card"><span>Recorded activity average</span><strong>{formatMinutes(baseline.recordedDailyAverage)}<small> / day</small></strong><p>Daily average across the last 30 local calendar days, including days with no activity records.</p></article>
@@ -139,7 +137,6 @@ export default function SimulatorPage() {
       </div>
 
       {changed && <p className="simulator-draft-status" role="status"><AppIcon name="check" size={14} /> Scenario in progress · changes are not saved.</p>}
-      <p className="simulator-assumptions">Assumptions: planning capacity is 16 waking hours per day; weekly projections repeat today's simulated schedule for seven days. Recorded activity averages are historical context only and are excluded from scheduled totals to avoid double counting planner work. Existing habit duration is unknown and starts at zero until you enter an estimate. Scenario changes do not predict habit completion or goal achievement.</p>
     </div>
   );
 }

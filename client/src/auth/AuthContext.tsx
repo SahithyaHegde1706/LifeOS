@@ -18,7 +18,6 @@ type AuthContextValue = {
   status: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  updateUser: (user: AuthUser) => void;
   logout: () => Promise<void>;
   expireSession: () => void;
 };
@@ -93,11 +92,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  const updateUser = useCallback((updatedUser: AuthUser) => {
-    setUser(updatedUser);
-    setStatus("authenticated");
-  }, []);
-
   const expireSession = useCallback(() => {
     setUser(null);
     setStatus("unauthenticated");
@@ -116,14 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(responseUser(payload));
       setStatus("authenticated");
     },
-    updateUser,
     async logout() {
       await request("/logout", "POST");
       setUser(null);
       setStatus("unauthenticated");
     },
     expireSession,
-  }), [user, status, updateUser, expireSession]);
+  }), [user, status, expireSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

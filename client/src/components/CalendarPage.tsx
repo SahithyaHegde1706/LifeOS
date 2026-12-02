@@ -98,7 +98,7 @@ export default function CalendarPage() {
   return (
     <section className="calendar-page" aria-labelledby="calendar-title">
       <header className="calendar-heading">
-        <div><span className="app-kicker">YOUR PLANS AND IMPORTANT DATES</span><h2 id="calendar-title">Calendar</h2><p>Planner tasks, scheduled habits, and goal deadlines from your LifeOS records.</p></div>
+        <div><h2 id="calendar-title">Calendar</h2><p>Planner tasks, scheduled habits, and goal deadlines from your LifeOS records.</p></div>
         <button type="button" className="button button-primary button-small" onClick={() => { setActionError(""); setShowCreate(true); }}><AppIcon name="plus" size={15} />Add planner task</button>
       </header>
 
@@ -160,7 +160,7 @@ export default function CalendarPage() {
       {showCreate && <div className="calendar-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !savingTask) setShowCreate(false); }}>
         <section className="calendar-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-task-title">
           <header><div><span className="app-kicker">DAILY PLANNER</span><h3 id="calendar-task-title">Add a task</h3><p>{formatDateKey(selectedDate)}</p></div><button type="button" className="planner-icon-button" onClick={() => setShowCreate(false)} aria-label="Close task form" disabled={savingTask}><AppIcon name="close" size={16} /></button></header>
-          {actionError && <p className="settings-error" role="alert">{actionError}</p>}
+          {actionError && <p className="calendar-action-error" role="alert">{actionError}</p>}
           <form className="calendar-task-form" onSubmit={(event) => void createTask(event)}>
             <label>Title<input required maxLength={160} value={task.title} onChange={(event) => setTask({ ...task, title: event.target.value })} autoFocus /></label>
             <label>Description<input maxLength={2000} value={task.description} onChange={(event) => setTask({ ...task, description: event.target.value })} /></label>
