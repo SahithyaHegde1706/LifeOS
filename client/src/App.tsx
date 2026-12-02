@@ -67,6 +67,7 @@ function App() {
                 <Route path="goals" element={<GoalsPage />} />
                 <Route path="planner" element={<PlannerPage />} />
                 <Route path="analytics" element={<AnalyticsPage />} />
+                <Route path="simulator" element={<SimulatorPage />} />
                 <Route path="coach" element={<CoachPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
                 {comingSoonRoutes.map(({ path, title, description }) => (
