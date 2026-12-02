@@ -132,14 +132,12 @@ function LandingPage() {
       <main>
         <section className="hero-section section-wrap mx-auto max-w-[1240px] px-6" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <div className="announcement"><span className="announcement-dot" /> A clearer view of your life <span aria-hidden="true">↗</span></div>
             <h1 id="hero-title">Your Life.<br /><span>Visualized.</span> Optimized.<br />Simulated.</h1>
             <p className="hero-description">LifeOS transforms your daily activities, habits and goals into actionable insights, helping you understand your present and simulate your future.</p>
             <div className="hero-actions">
               <a className="button button-primary" href="#simulator">Explore LifeOS <span aria-hidden="true">↗</span></a>
               <a className="button button-quiet" href="#features"><span className="play-icon" aria-hidden="true">▶</span> Discover features</a>
             </div>
-            <div className="hero-proof"><div className="proof-avatars" aria-hidden="true"><span>J</span><span>M</span><span>A</span><span>+</span></div><span>Designed for your next chapter</span></div>
           </div>
           <DashboardPreview />
           <div className="hero-orb hero-orb-one" aria-hidden="true" />
@@ -148,9 +146,7 @@ function LandingPage() {
 
         <section className="feature-section section-wrap mx-auto max-w-[1240px] px-6" id="features" aria-labelledby="features-title">
           <div className="section-heading">
-            <span className="eyebrow">A LIFE, IN FULL VIEW</span>
             <h2 id="features-title">Everything connects.<br /><span>So do the insights.</span></h2>
-            <p>Your habits, time, goals, and choices—brought together in one thoughtful space.</p>
           </div>
           <div className="feature-grid">
             {features.map((feature, i) => (
@@ -167,7 +163,6 @@ function LandingPage() {
         <section className="process-section" id="how-it-works" aria-labelledby="process-title">
           <div className="section-wrap mx-auto max-w-[1240px] px-6">
             <div className="section-heading process-heading">
-              <span className="eyebrow">A LITTLE MORE CLARITY, EVERY DAY</span>
               <h2 id="process-title">From everyday moments<br />to <span>intentional living.</span></h2>
             </div>
             <div className="steps-grid">
@@ -184,10 +179,8 @@ function LandingPage() {
 
         <section className="simulator-section section-wrap mx-auto max-w-[1240px] px-6" id="simulator" aria-labelledby="simulator-title">
           <div className="sim-copy">
-            <span className="eyebrow">MAKE ROOM FOR “WHAT IF?”</span>
             <h2 id="simulator-title">Small shifts.<br /><span>Different futures.</span></h2>
-            <p>LifeOS lets you explore possible outcomes before you make a change. See how a little consistency could reshape the bigger picture.</p>
-            <a className="text-link" href="#get-started">See how it works <span aria-hidden="true">→</span></a>
+            <a className="text-link" href="#how-it-works">See how it works <span aria-hidden="true">→</span></a>
           </div>
           <div className="sim-card">
             <div className="sim-card-top"><span className="sim-badge"><Icon name="orbit" size={15} /> LIFE SIMULATOR</span><span className="sim-sample">Illustrative scenario</span></div>
@@ -224,23 +217,12 @@ function LandingPage() {
             <span className="float-note float-note-bottom"><span>↗</span> A little more intentional</span>
           </div>
           <div className="coach-copy">
-            <span className="eyebrow">A THOUGHTFUL NUDGE, WHEN IT MATTERS</span>
             <h2 id="coach-title">A coach that knows<br /><span>your context.</span></h2>
             <p>LifeOS connects the dots between what you do and what you want. Its AI coach offers grounded suggestions shaped by your goals and patterns—not generic advice.</p>
             <div className="coach-points"><span><i>✓</i> Recommendations rooted in your own patterns</span><span><i>✓</i> Designed to support, never to judge</span></div>
           </div>
         </section>
 
-        <section className="final-cta section-wrap mx-auto max-w-[1240px] px-6" id="get-started" aria-labelledby="cta-title">
-          <div className="cta-panel">
-            <div className="cta-decoration cta-decoration-one" aria-hidden="true" />
-            <div className="cta-decoration cta-decoration-two" aria-hidden="true" />
-            <span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
-            <h2 id="cta-title">Your future is shaped by<br />what you do <span>today.</span></h2>
-            <p>Get a clearer view of where you are—and where you could go.</p>
-            <Link className="button button-primary" to="/register">Get started <span aria-hidden="true">↗</span></Link>
-          </div>
-        </section>
       </main>
 
       <footer className="site-footer">
@@ -249,7 +231,7 @@ function LandingPage() {
           <nav className="footer-nav" aria-label="Footer navigation">
             <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#simulator">Simulator</a><a href="#about">About</a>
           </nav>
-          <div className="footer-bottom"><span>© {new Date().getFullYear()} LifeOS. Made for your next chapter.</span><a href="#home">Back to top ↑</a></div>
+          <div className="footer-bottom"><span>© {new Date().getFullYear()} LifeOS. Made for your next chapter.</span><span>Built by Sahithya Hegde</span></div>
         </div>
       </footer>
 
