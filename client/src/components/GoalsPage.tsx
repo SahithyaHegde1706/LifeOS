@@ -364,7 +364,7 @@ function GoalCard({
   const status = goalDisplayStatus(goal, currentDate);
   return (
     <article className="goal-card">
-      <div className="goal-card-top"><span className={`goal-category-badge goal-category-${goal.category.toLowerCase()}`}>{goal.category}</span><div className="goal-card-actions"><button type="button" aria-label={`Edit ${goal.title}`} onClick={() => onEdit(goal)} disabled={disabled}><AppIcon name="edit" size={14} /></button><button type="button" className="goal-delete-action" aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal)} disabled={disabled}><AppIcon name="trash" size={14} /></button></div></div>
+      <div className="goal-card-top"><div className="goal-card-actions"><button type="button" aria-label={`Edit ${goal.title}`} onClick={() => onEdit(goal)} disabled={disabled}><AppIcon name="edit" size={14} /></button><button type="button" className="goal-delete-action" aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal)} disabled={disabled}><AppIcon name="trash" size={14} /></button></div></div>
       <button className="goal-card-main" type="button" onClick={() => onOpen(goal)} aria-label={`Open goal: ${goal.title}`}>
         <span className="goal-priority"><i className={`priority-dot priority-${goal.priority.toLowerCase()}`} />{goal.priority} priority</span>
         <h3>{goal.title}</h3>
@@ -649,7 +649,7 @@ function GoalsPage() {
 
       <section className="goal-list-section" aria-labelledby="goal-list-title">
         <div className="goal-list-header">
-          <div><h3 id="goal-list-title">Your goals <span>{visibleGoals.length}</span></h3><p>Big things happen one milestone at a time.</p></div>
+          <div><h3 id="goal-list-title">Your goals <span>{visibleGoals.length}</span></h3></div>
           <div className="goal-filters" role="group" aria-label="Filter goals">
             {(["All goals", "Active", "Completed", "Overdue", "Archived"] as const).map((value) => (
               <button type="button" key={value} className={filter === value ? "goal-filter-active" : ""} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}<span>{value === "All goals" ? counts.total : value === "Active" ? counts.active : value === "Completed" ? counts.completed : value === "Overdue" ? counts.overdue : counts.archived}</span></button>
@@ -665,10 +665,9 @@ function GoalsPage() {
             {visibleGoals.map((goal) => <GoalCard key={goal.id} goal={goal} currentDate={currentDate} disabled={pendingGoalId !== null || isSubmitting} onOpen={openGoalDetails} onEdit={editGoal} onDelete={deleteGoal} />)}
           </div>
         ) : (
-          <div className="goal-empty-state"><span><AppIcon name="goals" size={21} /></span><h3>{goals.length === 0 ? "Start with a goal that matters" : `No ${filter.toLowerCase()} goals`}</h3><p>{goals.length === 0 ? "Give something you care about a little direction. You can add milestones as you go." : "Try another filter to see more of your goals."}</p>{goals.length === 0 ? <button className="goal-primary-button" type="button" onClick={openNewGoal}><AppIcon name="plus" size={15} /> Create a goal</button> : <button className="goal-secondary-button" type="button" onClick={() => setFilter("All goals")}>Show all goals</button>}</div>
+          <div className="goal-empty-state"><span><AppIcon name="goals" size={21} /></span><h3>{goals.length === 0 ? "Start with a goal that matters" : `No ${filter.toLowerCase()} goals`}</h3>{goals.length > 0 && <p>Try another filter to see more of your goals.</p>}{goals.length === 0 ? <button className="goal-primary-button" type="button" onClick={openNewGoal}><AppIcon name="plus" size={15} /> Create a goal</button> : <button className="goal-secondary-button" type="button" onClick={() => setFilter("All goals")}>Show all goals</button>}</div>
         )}
       </section>
-      <p className="goals-disclaimer">Goal progress is calculated from your saved milestones.</p>
 
       {goalModalOpen && <GoalFormModal initialValue={formInitial} editing={editingGoalId !== null} isSubmitting={isSubmitting} error={formError} onClose={() => { if (!isSubmitting) setGoalModalOpen(false); }} onSave={saveGoal} />}
       {selectedGoalId && (

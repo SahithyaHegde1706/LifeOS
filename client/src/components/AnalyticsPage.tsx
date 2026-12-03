@@ -254,21 +254,6 @@ function AnalyticsPage() {
         </article>
       </section>
 
-      <section className="analytics-insights-section" aria-labelledby="analytics-insights-title">
-        <div className="analytics-insights-heading">
-          <div><span className="app-kicker">SMALL CLUES, USEFUL DIRECTION</span><h3 id="analytics-insights-title">Productivity insights</h3><p>Observations appear when your recorded data supports them.</p></div>
-          <span className="analytics-rule-badge"><AppIcon name="spark" size={13} /> Data-driven</span>
-        </div>
-        <div className="analytics-insights-grid">
-          {analytics.insights.map((insight) => (
-            <article className="analytics-insight-card" key={`${insight.label}-${insight.value}`}>
-              <span className="analytics-insight-icon"><AppIcon name={insight.icon} size={16} /></span>
-              <div><span>{insight.label}</span><strong>{insight.value}</strong></div>
-            </article>
-          ))}
-          {!analytics.insights.length && <p className="analytics-empty-note">More activity history is needed before insights can be shown.</p>}
-        </div>
-      </section>
     </div>
   );
 }

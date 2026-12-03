@@ -77,7 +77,6 @@ export type AnalyticsResult = {
   milestoneTotal: number;
   upcomingGoals: GoalRecord[];
   overdueGoalCount: number;
-  insights: { icon: "analytics" | "activities" | "habits" | "goals"; label: string; value: string }[];
 };
 
 const categories: readonly ActivityCategory[] = ["Work", "Learning", "Fitness", "Personal", "Other"];
@@ -374,107 +373,6 @@ function formatDate(value: string): string {
   return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function makeInsights(
-  activities: ActivityRecord[],
-  habits: HabitRecord[],
-  currentStart: string,
-  currentEnd: string,
-  range: DateRange,
-  goals: GoalRecord[],
-  today: string,
-): AnalyticsResult["insights"] {
-  const insights: AnalyticsResult["insights"] = [];
-  const current = activityPeriod(activities, currentStart, currentEnd);
-  if (current.activeDays >= 3) {
-    const productiveDay = [...current.records.reduce((daily, activity) => {
-      daily.set(activity.date, (daily.get(activity.date) ?? 0) + activity.duration);
-      return daily;
-    }, new Map<string, number>())].sort((a, b) => b[1] - a[1])[0];
-    if (productiveDay) {
-      insights.push({
-        icon: "analytics",
-        label: "Most productive day",
-        value: `${formatDate(productiveDay[0])} · ${formatHours(productiveDay[1])} tracked.`,
-      });
-    }
-  }
-  const previousStart = shiftDate(currentStart, -range);
-  const previousEnd = shiftDate(currentStart, -1);
-  const previous = activityPeriod(activities, previousStart, previousEnd);
-
-  const categoryMinutes = new Map<ActivityCategory, number>();
-  for (const activity of current.records) {
-    categoryMinutes.set(activity.category, (categoryMinutes.get(activity.category) ?? 0) + activity.duration);
-  }
-  const leadingCategory = [...categoryMinutes.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (
-    leadingCategory &&
-    current.records.length >= 3 &&
-    current.activeDays >= 2 &&
-    current.minutes > 0 &&
-    leadingCategory[1] / current.minutes >= 0.4
-  ) {
-    insights.push({
-      icon: "activities",
-      label: "Time concentration",
-      value: `${leadingCategory[0]} accounts for ${Math.round((leadingCategory[1] / current.minutes) * 100)}% of tracked activity time.`,
-    });
-  }
-  if (current.activeDays >= 3 && previous.activeDays >= 3 && previous.minutes > 0) {
-    const change = Math.round(((current.minutes - previous.minutes) / previous.minutes) * 100);
-    if (change !== 0) {
-      insights.push({
-        icon: "analytics",
-        label: change > 0 ? "Activity time increased" : "Activity time decreased",
-        value: `${Math.abs(change)}% ${change > 0 ? "more" : "less"} time tracked than in the previous ${range} days.`,
-      });
-    }
-  }
-
-  const midpoint = shiftDate(currentStart, Math.floor((range - 1) / 2));
-  const priorHalfEnd = shiftDate(midpoint, -1);
-  const recentHabitRows = habits.map((habit) => {
-    const earlier = expectedHabitOccurrences(habit, currentStart, priorHalfEnd, today);
-    const later = expectedHabitOccurrences(habit, midpoint, currentEnd, today);
-    return {
-      earlierCompleted: earlier.filter((item) => item.completed).length,
-      laterCompleted: later.filter((item) => item.completed).length,
-      earlierExpected: earlier.length,
-      laterExpected: later.length,
-    };
-  });
-  const earlierExpected = recentHabitRows.reduce((total, item) => total + item.earlierExpected, 0);
-  const laterExpected = recentHabitRows.reduce((total, item) => total + item.laterExpected, 0);
-  const earlierCompleted = recentHabitRows.reduce((total, item) => total + item.earlierCompleted, 0);
-  const laterCompleted = recentHabitRows.reduce((total, item) => total + item.laterCompleted, 0);
-  if (earlierExpected >= 3 && laterExpected >= 3) {
-    const earlierRate = percentage(earlierCompleted, earlierExpected) ?? 0;
-    const laterRate = percentage(laterCompleted, laterExpected) ?? 0;
-    if (Math.abs(laterRate - earlierRate) >= 10) {
-      insights.push({
-        icon: "habits",
-        label: laterRate > earlierRate ? "Habit consistency improving" : "Habit consistency declining",
-        value: `Scheduled habit completion moved from ${earlierRate}% to ${laterRate}% in this period.`,
-      });
-    }
-  }
-
-  const upcoming = goals.find((goal) =>
-    goal.status === "Active" &&
-    goal.targetDate >= today &&
-    goal.targetDate <= shiftDate(today, 7) &&
-    goal.progress.total > goal.progress.completed,
-  );
-  if (upcoming) {
-    insights.push({
-      icon: "goals",
-      label: "Upcoming goal deadline",
-      value: `${upcoming.title} is due ${formatDate(upcoming.targetDate)} with ${upcoming.progress.total - upcoming.progress.completed} milestone(s) remaining.`,
-    });
-  }
-  return insights;
-}
-
 export function calculateAnalytics(data: AnalyticsData, range: DateRange, today: string): AnalyticsResult {
   const start = rangeStart(today, range);
   const selectedPeriod = activityPeriod(data.activities, start, today);
@@ -564,7 +462,6 @@ export function calculateAnalytics(data: AnalyticsData, range: DateRange, today:
     milestoneTotal,
     upcomingGoals,
     overdueGoalCount: activeGoals.filter((goal) => goal.targetDate < today).length,
-    insights: makeInsights(data.activities, activeHabits, start, today, range, data.goals, today),
   };
 }
 

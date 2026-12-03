@@ -10,7 +10,6 @@ const navigation: { label: string; path: string; icon: AppIconName }[] = [
   { label: "Habits", path: "/habits", icon: "habits" },
   { label: "Goals", path: "/goals", icon: "goals" },
   { label: "Daily Planner", path: "/planner", icon: "calendar" },
-  { label: "Calendar", path: "/calendar", icon: "calendar" },
   { label: "Analytics", path: "/analytics", icon: "analytics" },
   { label: "What-if Simulator", path: "/simulator", icon: "simulator" },
   { label: "AI Coach", path: "/coach", icon: "coach" },
@@ -22,7 +21,6 @@ const pageTitles: Record<string, string> = {
   "/habits": "Habits",
   "/goals": "Goals",
   "/planner": "Daily Planner",
-  "/calendar": "Calendar",
   "/analytics": "Analytics",
   "/simulator": "What-if Simulator",
   "/coach": "AI Coach",
@@ -138,11 +136,6 @@ export default function AppLayout() {
             <div className="topbar-title-wrap"><span className="topbar-parent">LifeOS</span><span className="topbar-divider">/</span><h1>{title}</h1></div>
           </div>
           <div className="topbar-actions">
-            <label className="app-search">
-              <AppIcon name="search" size={16} />
-              <input aria-label="Search (visual only)" placeholder="Search anything..." readOnly />
-              <kbd>⌘ K</kbd>
-            </label>
             <Link className="topbar-icon-button" to="/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}>
               <AppIcon name="notifications" />
               {unreadCount > 0 && <span className="topbar-notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}

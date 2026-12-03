@@ -406,7 +406,7 @@ function ActivitiesPage() {
 
       <section className="activity-records-panel" aria-labelledby="activity-records-title">
         <div className="activity-records-heading">
-          <div><h3 id="activity-records-title">Activity log</h3><p>Review and update your recent activities.</p></div>
+          <div><h3 id="activity-records-title">Activity log</h3></div>
           <div className="activity-filters">
             <label className="activity-filter-select">
               <span className="sr-only">Filter by category</span>
@@ -468,7 +468,6 @@ function ActivitiesPage() {
         )}
         <div className="activity-records-footer">
           <span>Showing {filteredActivities.length} of {activities.length} activities</span>
-          <span>Synced with your account</span>
         </div>
       </section>
 

@@ -611,7 +611,7 @@ function HabitsPage() {
         </div>
       )}
       <section className="habits-page-heading" aria-labelledby="habits-title">
-        <div><h2 id="habits-title">Habits</h2><p>Build a rhythm that feels like yours.</p></div>
+        <div><h2 id="habits-title">Habits</h2></div>
         <button type="button" className="habit-submit-button habit-add-button" onClick={openNewHabit} disabled={loading}><AppIcon name="plus" size={16} /> New habit</button>
       </section>
 
@@ -623,7 +623,7 @@ function HabitsPage() {
 
       <section className="habits-insights-grid" aria-label="Habit insights">
         <article className="habit-panel consistency-panel">
-          <div className="habit-panel-heading"><div><h3>Weekly consistency</h3><p>Your completed habits over the last 7 days</p></div><span className="habit-panel-tag">LIVE DATA</span></div>
+          <div className="habit-panel-heading"><div><h3>Weekly consistency</h3></div><span className="habit-panel-tag">LIVE DATA</span></div>
           <div className="consistency-chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={weeklyStats} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
@@ -662,7 +662,7 @@ function HabitsPage() {
       </section>
 
       <section className="habit-list-section" aria-labelledby="daily-habits-title">
-        <div className="habit-list-heading"><div><span className="app-kicker">YOUR ROUTINES</span><h3 id="daily-habits-title">Today’s habits <span>{completedToday.length} / {dueToday.length}</span></h3><p>Check in with the habits scheduled for today.</p></div><span className="habit-today-label">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</span></div>
+        <div className="habit-list-heading"><div><h3 id="daily-habits-title">Today’s habits <span>{completedToday.length} / {dueToday.length}</span></h3></div><span className="habit-today-label">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</span></div>
         {loading ? (
           <div className="habit-loading-state" role="status">Loading your habits and completion history…</div>
         ) : loadError && habits.length === 0 ? (
@@ -683,8 +683,6 @@ function HabitsPage() {
           </>
         )}
       </section>
-      <p className="habits-disclaimer">Streaks and consistency are calculated from your saved completion history.</p>
-
       {modalOpen && <HabitModal initialValue={formInitial} isEditing={editingId !== null} isSubmitting={isSubmitting} error={formError} onClose={closeModal} onSave={saveHabit} />}
     </div>
   );

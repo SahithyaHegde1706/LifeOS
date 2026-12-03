@@ -540,7 +540,6 @@ function DashboardPage() {
         <div>
           <span className="app-kicker">TODAY · {formatDate(today, { weekday: "long", month: "long", day: "numeric" }).toUpperCase()}</span>
           <h2 id="welcome-title">{greeting}, {user?.name || "there"} <span aria-hidden="true">✦</span></h2>
-          <p>Here’s how your day is taking shape.</p>
         </div>
         <label className="date-filter-control">
           <span className="dashboard-sr-only">Activity chart date range</span>

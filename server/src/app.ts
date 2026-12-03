@@ -3,7 +3,6 @@ import cors from "cors";
 import express from "express";
 import mongoose from "mongoose";
 import activitiesRoutes from "./routes/activities.routes.js";
-import calendarRoutes from "./routes/calendar.routes.js";
 import coachRoutes from "./routes/coach.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import goalsRoutes from "./routes/goals.routes.js";
@@ -24,7 +23,6 @@ app.use("/api/habits", habitsRoutes);
 app.use("/api/goals", goalsRoutes);
 app.use("/api/planner", plannerRoutes);
 app.use("/api/notifications", notificationsRoutes);
-app.use("/api/calendar", calendarRoutes);
 app.use("/api/coach", coachRoutes);
 app.use("/api", healthRoutes);
 app.use((_request, response) => {

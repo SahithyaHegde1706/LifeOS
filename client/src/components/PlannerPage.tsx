@@ -499,7 +499,6 @@ export default function PlannerPage() {
       <header className="planner-page-heading">
         <div>
           <h2 id="planner-heading">Daily Planner</h2>
-          <p>Shape your day with intention, one block at a time.</p>
         </div>
         <button type="button" className="goal-primary-button planner-add-button" onClick={openNewTask} disabled={loading || !!loadError || isSubmitting}>
           <AppIcon name="plus" size={16} /> Add Task
@@ -517,7 +516,7 @@ export default function PlannerPage() {
 
       <section className="planner-progress-section" aria-label="Daily progress">
         <div className="planner-progress-heading">
-          <div><span className="app-kicker">A CLEAR VIEW OF TODAY</span><h3>Daily progress</h3></div>
+          <div><h3>Daily progress</h3></div>
           <strong className="planner-progress-percent">{completionPercent}%<span> complete</span></strong>
         </div>
         <div className="planner-progress-track" role="progressbar" aria-label="Task completion" aria-valuenow={completionPercent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${completionPercent}%` }} /></div>
@@ -530,7 +529,7 @@ export default function PlannerPage() {
 
       <section className="planner-schedule-section" aria-labelledby="planner-schedule-title">
         <div className="planner-schedule-heading">
-          <div><span className="app-kicker">YOUR TIME, THOUGHTFULLY PLANNED</span><h3 id="planner-schedule-title">Daily schedule <span>{dailyTasks.length}</span></h3></div>
+          <div><h3 id="planner-schedule-title">Daily schedule <span>{dailyTasks.length}</span></h3></div>
           <span className="planner-local-timezone"><AppIcon name="clock" size={13} /> Local time</span>
         </div>
 
