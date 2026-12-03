@@ -13,7 +13,7 @@ const CoachPage = lazy(() => import("./components/CoachPage"));
 const SimulatorPage = lazy(() => import("./components/SimulatorPage"));
 const NotificationsPage = lazy(() => import("./components/NotificationsPage"));
 const AuthPage = lazy(() => import("./components/AuthPages"));
-const LandingPage = lazy(() => import("./LandingPage"));
+const LandingPage = lazy(() => import("./landing"));
 
 function RequireAuth() {
   const { user, status } = useAuth();
