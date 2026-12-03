@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type Request, type RequestHandler, type Response } from "express";
 import { isRecord, isValidDateKey, isValidId } from "./api.utils.js";
 import type { CoachContext } from "../services/coachContext.js";
 import { coachContextPrompt, loadCoachContext } from "../services/coachContext.js";
@@ -28,12 +28,32 @@ function cleanMessage(value: string): string {
   return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
 }
 
-function errorResponse(error: unknown, response: import("express").Response): void {
+function errorResponse(error: unknown, response: Response): void {
   if (error instanceof CoachServiceError) {
     response.status(error.status).json({ success: false, message: error.message });
     return;
   }
   throw error;
+}
+
+function createClientDisconnectSignal(request: Request, response: Response) {
+  const controller = new AbortController();
+  const abort = () => controller.abort(new DOMException("Client disconnected", "AbortError"));
+  const onResponseClose = () => {
+    // `close` also fires after a normal response; only an unfinished response means disconnect.
+    if (!response.writableEnded) abort();
+  };
+  request.once("aborted", abort);
+  response.once("close", onResponseClose);
+  if (request.aborted || (response.destroyed && !response.writableEnded)) abort();
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      request.removeListener("aborted", abort);
+      response.removeListener("close", onResponseClose);
+    },
+  };
 }
 
 export function createCoachRouter(dependencies: CoachRouteDependencies = {}) {
@@ -79,11 +99,16 @@ export function createCoachRouter(dependencies: CoachRouteDependencies = {}) {
       return;
     }
     const context = await getContext(userId, today);
+    const clientDisconnect = createClientDisconnectSignal(request, response);
     try {
-      const generated = await provider.createSummary(coachContextPrompt(context));
-      response.json({ success: true, data: { ...generated, snapshot: context.snapshot, activity: context.activity, habits: context.habits, goals: context.goals, todayTasks: context.todayTasks, asOf: context.asOf } });
+      const generated = await provider.createSummary(coachContextPrompt(context), clientDisconnect.signal);
+      if (!clientDisconnect.signal.aborted) {
+        response.json({ success: true, data: { ...generated, snapshot: context.snapshot, activity: context.activity, habits: context.habits, goals: context.goals, todayTasks: context.todayTasks, asOf: context.asOf } });
+      }
     } catch (error) {
-      errorResponse(error, response);
+      if (!clientDisconnect.signal.aborted) errorResponse(error, response);
+    } finally {
+      clientDisconnect.cleanup();
     }
   });
 
@@ -137,8 +162,9 @@ export function createCoachRouter(dependencies: CoachRouteDependencies = {}) {
     }
     const context = await getContext(userId, today);
     const history = conversation ? selectConversationContext(conversation.messages) : [];
+    const clientDisconnect = createClientDisconnectSignal(request, response);
     try {
-      const reply = await provider.createReply(coachContextPrompt(context), history, message);
+      const reply = await provider.createReply(coachContextPrompt(context), history, message, clientDisconnect.signal);
       const createdAt = now();
       const newMessages: StoredCoachMessage[] = [
         { role: "user", content: message, createdAt },
@@ -151,9 +177,13 @@ export function createCoachRouter(dependencies: CoachRouteDependencies = {}) {
         response.status(404).json({ success: false, message: "Conversation not found" });
         return;
       }
-      response.json({ success: true, data: { reply, conversation: { id: saved.id, title: saved.title, updatedAt: saved.updatedAt }, messages: saved.messages } });
+      if (!clientDisconnect.signal.aborted) {
+        response.json({ success: true, data: { reply, conversation: { id: saved.id, title: saved.title, updatedAt: saved.updatedAt }, messages: saved.messages } });
+      }
     } catch (error) {
-      errorResponse(error, response);
+      if (!clientDisconnect.signal.aborted) errorResponse(error, response);
+    } finally {
+      clientDisconnect.cleanup();
     }
   });
 

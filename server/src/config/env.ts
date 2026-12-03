@@ -5,7 +5,7 @@ const port = portValue === undefined ? 3000 : Number(portValue);
 const jwtSecret = process.env.JWT_SECRET ?? "";
 const clientUrl = process.env.CLIENT_URL ?? "http://127.0.0.1:5173";
 const geminiApiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
-const geminiModel = process.env.GEMINI_MODEL?.trim() ?? "gemini-3.8-flash";
+const geminiModel = process.env.GEMINI_MODEL?.trim() ?? "gemini-3.5-flash-lite";
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
