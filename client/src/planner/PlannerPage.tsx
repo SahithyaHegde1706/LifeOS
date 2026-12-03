@@ -1,271 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { ApiError, apiRequest } from "../api/client";
-import AppIcon from "./AppIcon";
-
-const categories = ["Work", "Learning", "Fitness", "Personal", "Other"] as const;
-const priorities = ["Low", "Medium", "High"] as const;
-type Category = (typeof categories)[number];
-type Priority = (typeof priorities)[number];
-type PlannerTask = {
-  id: string;
-  title: string;
-  description: string;
-  category: Category;
-  priority: Priority;
-  dateKey: string;
-  startTime: string;
-  endTime: string;
-  isCompleted: boolean;
-  isFocus: boolean;
-};
-type TaskFormValue = Pick<PlannerTask, "title" | "description" | "category" | "priority" | "startTime" | "endTime">;
-
-function toDateString(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function shiftDate(value: string, amount: number) {
-  const date = new Date(`${value}T12:00:00`);
-  date.setDate(date.getDate() + amount);
-  return toDateString(date);
-}
-
-const emptyTask = (): TaskFormValue => ({
-  title: "",
-  description: "",
-  category: "Work",
-  priority: "Medium",
-  startTime: "09:00",
-  endTime: "10:00",
-});
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isOneOf<T extends string>(value: unknown, values: readonly T[]): value is T {
-  return typeof value === "string" && values.includes(value as T);
-}
-
-function isDateKey(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
-function parsePlannerTask(value: unknown): PlannerTask {
-  if (
-    !isRecord(value) ||
-    typeof value._id !== "string" ||
-    typeof value.title !== "string" ||
-    (value.description !== undefined && typeof value.description !== "string") ||
-    !isOneOf(value.category, categories) ||
-    !isOneOf(value.priority, priorities) ||
-    !isDateKey(value.dateKey) ||
-    typeof value.startTime !== "string" ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) ||
-    typeof value.endTime !== "string" ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime) ||
-    value.endTime <= value.startTime ||
-    typeof value.isCompleted !== "boolean" ||
-    typeof value.isFocus !== "boolean"
-  ) {
-    throw new ApiError("The server returned an invalid planner task response.", 0);
-  }
-  return {
-    id: value._id,
-    title: value.title,
-    description: typeof value.description === "string" ? value.description : "",
-    category: value.category,
-    priority: value.priority,
-    dateKey: value.dateKey,
-    startTime: value.startTime,
-    endTime: value.endTime,
-    isCompleted: value.isCompleted,
-    isFocus: value.isFocus,
-  };
-}
-
-function parsePlannerTaskResponse(value: unknown): PlannerTask {
-  if (!isRecord(value) || value.success !== true) {
-    throw new ApiError("The server returned an invalid planner task response.", 0);
-  }
-  return parsePlannerTask(value.data);
-}
-
-async function fetchPlannerTasks(dateKey: string): Promise<PlannerTask[]> {
-  const pageSize = 100;
-  const tasks: PlannerTask[] = [];
-  let page = 1;
-  let total = 0;
-  do {
-    const result = await apiRequest(
-      `/planner?dateKey=${encodeURIComponent(dateKey)}&page=${page}&limit=${pageSize}`,
-    );
-    if (
-      !isRecord(result) ||
-      result.success !== true ||
-      !Array.isArray(result.data) ||
-      !isRecord(result.pagination) ||
-      result.pagination.page !== page ||
-      typeof result.pagination.total !== "number" ||
-      !Number.isInteger(result.pagination.total) ||
-      result.pagination.total < 0
-    ) {
-      throw new ApiError("The server returned an invalid planner tasks response.", 0);
-    }
-    if (result.data.length === 0 && tasks.length < result.pagination.total) {
-      throw new ApiError("The planner task list could not be loaded completely. Please retry.", 0);
-    }
-    const pageTasks = result.data.map(parsePlannerTask);
-    if (pageTasks.some((task) => task.dateKey !== dateKey)) {
-      throw new ApiError("The server returned tasks for an unexpected date.", 0);
-    }
-    tasks.push(...pageTasks);
-    total = result.pagination.total;
-    page += 1;
-  } while (tasks.length < total);
-  if (tasks.filter((task) => task.isFocus).length > 1) {
-    throw new ApiError("The server returned more than one focus task for the selected date.", 0);
-  }
-  return tasks;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
-}
-
-function formatSelectedDate(value: string) {
-  const date = new Date(`${value}T12:00:00`);
-  const label = date.toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  return value === toDateString(new Date()) ? `Today · ${label}` : label;
-}
-
-function formatTime(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
-function taskOverlaps(task: Pick<PlannerTask, "startTime" | "endTime">, other: Pick<PlannerTask, "startTime" | "endTime">) {
-  return task.startTime < other.endTime && task.endTime > other.startTime;
-}
-
-function TaskModal({
-  initialValue,
-  editing,
-  otherTasks,
-  isSubmitting,
-  error,
-  onClose,
-  onSave,
-}: {
-  initialValue: TaskFormValue;
-  editing: boolean;
-  otherTasks: PlannerTask[];
-  isSubmitting: boolean;
-  error: string;
-  onClose: () => void;
-  onSave: (value: TaskFormValue) => Promise<void>;
-}) {
-  const [form, setForm] = useState(initialValue);
-  const [timeError, setTimeError] = useState(false);
-  const [titleError, setTitleError] = useState(false);
-  const invalidTimeRange = form.endTime <= form.startTime;
-  const overlaps = !invalidTimeRange && otherTasks.some((task) => taskOverlaps(form, task));
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSubmitting) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSubmitting, onClose]);
-
-  const update = <Key extends keyof TaskFormValue>(key: Key, value: TaskFormValue[Key]) => {
-    setForm((current) => ({ ...current, [key]: value }));
-    if (key === "startTime" || key === "endTime") setTimeError(false);
-    if (key === "title") setTitleError(false);
-  };
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!form.title.trim()) {
-      setTitleError(true);
-      return;
-    }
-    if (invalidTimeRange) {
-      setTimeError(true);
-      return;
-    }
-    onSave({ ...form, title: form.title.trim() });
-  };
-
-  return (
-    <div className="planner-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="planner-modal" role="dialog" aria-modal="true" aria-labelledby="planner-modal-title">
-        <div className="planner-modal-heading">
-          <div>
-            <span className="app-kicker">{editing ? "MAKE A QUICK ADJUSTMENT" : "MAKE TODAY INTENTIONAL"}</span>
-            <h2 id="planner-modal-title">{editing ? "Edit task" : "Add a task"}</h2>
-            <p>Saved to your LifeOS account.</p>
-          </div>
-          <button type="button" className="planner-icon-button" onClick={onClose} aria-label="Close task form" disabled={isSubmitting}>
-            <AppIcon name="close" size={17} />
-          </button>
-        </div>
-        <form className="planner-form" onSubmit={submit} aria-busy={isSubmitting}>
-          <label className="planner-field planner-field-wide">
-            <span>Task title</span>
-            <input autoFocus required maxLength={100} value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="e.g. Finish project outline" aria-invalid={titleError} aria-describedby={titleError ? "planner-title-error" : undefined} />
-          </label>
-          {titleError && <p className="planner-form-message planner-form-error" id="planner-title-error" role="alert">Enter a task title.</p>}
-          <label className="planner-field planner-field-wide">
-            <span>Description <small>Optional</small></span>
-            <textarea rows={3} maxLength={260} value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Add a little context..." />
-          </label>
-          <label className="planner-field">
-            <span>Category</span>
-            <select value={form.category} onChange={(event) => update("category", event.target.value as Category)}>
-              {categories.map((category) => <option key={category}>{category}</option>)}
-            </select>
-          </label>
-          <label className="planner-field">
-            <span>Priority</span>
-            <select value={form.priority} onChange={(event) => update("priority", event.target.value as Priority)}>
-              {priorities.map((priority) => <option key={priority}>{priority}</option>)}
-            </select>
-          </label>
-          <label className="planner-field">
-            <span>Start time</span>
-            <input type="time" required value={form.startTime} onChange={(event) => update("startTime", event.target.value)} />
-          </label>
-          <label className="planner-field">
-            <span>End time</span>
-            <input type="time" required value={form.endTime} onChange={(event) => update("endTime", event.target.value)} aria-invalid={timeError && invalidTimeRange} aria-describedby={timeError && invalidTimeRange ? "planner-time-error" : undefined} />
-          </label>
-          {timeError && invalidTimeRange && <p className="planner-form-message planner-form-error" id="planner-time-error" role="alert">End time must be later than start time.</p>}
-          {overlaps && <p className="planner-form-message planner-form-warning" role="status"><AppIcon name="clock" size={14} /> This time overlaps another task. You can still save it; the schedule will remain unchanged.</p>}
-          {error && <p className="planner-form-message planner-form-error" role="alert">{error}</p>}
-          <div className="planner-form-actions planner-field-wide">
-            <button type="button" className="goal-secondary-button" onClick={onClose} disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="goal-primary-button" disabled={isSubmitting}><AppIcon name={editing ? "check" : "plus"} size={15} />{isSubmitting ? "Saving…" : editing ? "Save changes" : "Add task"}</button>
-          </div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
+import { ApiError } from "../api/client";
+import AppIcon from "../components/AppIcon";
+import { TaskModal } from "./TaskModal";
+import { deletePlannerTask, fetchPlannerTasks, savePlannerTask, updatePlannerTask } from "./plannerApi";
+import { formatSelectedDate, formatTime, shiftDate, toDateString } from "./dateUtils";
+import { emptyTask, errorMessage, taskOverlaps } from "./plannerUtils";
+import type { PlannerTask, TaskFormValue } from "./types";
 export default function PlannerPage() {
   const { expireSession } = useAuth();
   const [tasks, setTasks] = useState<PlannerTask[]>([]);
@@ -386,13 +127,7 @@ export default function PlannerPage() {
       endTime: value.endTime,
     };
     try {
-      const result = editingId === null
-        ? await apiRequest("/planner", {
-          method: "POST",
-          body: { ...body, isCompleted: false, isFocus: false },
-        })
-        : await apiRequest(`/planner/${encodeURIComponent(editingId)}`, { method: "PATCH", body });
-      const savedTask = parsePlannerTaskResponse(result);
+      const savedTask = await savePlannerTask(editingId, body);
       if (savedTask.dateKey !== selectedDate || (editingId !== null && savedTask.id !== editingId)) {
         throw new ApiError("The server returned a planner task that does not match the request.", 0);
       }
@@ -416,11 +151,7 @@ export default function PlannerPage() {
     setPendingTaskId(task.id);
     setActionError("");
     try {
-      const result = await apiRequest(`/planner/${encodeURIComponent(task.id)}`, {
-        method: "PATCH",
-        body: { isCompleted: !task.isCompleted },
-      });
-      const savedTask = parsePlannerTaskResponse(result);
+      const savedTask = await updatePlannerTask(task.id, { isCompleted: !task.isCompleted });
       if (savedTask.id !== task.id || savedTask.isCompleted === task.isCompleted) {
         throw new ApiError("The server returned an invalid completion update.", 0);
       }
@@ -442,10 +173,7 @@ export default function PlannerPage() {
     setPendingTaskId(task.id);
     setActionError("");
     try {
-      const result = await apiRequest(`/planner/${encodeURIComponent(task.id)}`, { method: "DELETE" });
-      if (!isRecord(result) || result.success !== true || !isRecord(result.data) || result.data.id !== task.id) {
-        throw new ApiError("The server returned an invalid planner task delete response.", 0);
-      }
+      await deletePlannerTask(task.id);
       setTasks((current) => current.filter((item) => item.id !== task.id));
       setLoadError("");
     } catch (error) {
@@ -464,11 +192,7 @@ export default function PlannerPage() {
     setPendingTaskId(task.id);
     setActionError("");
     try {
-      const result = await apiRequest(`/planner/${encodeURIComponent(task.id)}`, {
-        method: "PATCH",
-        body: { isFocus: !task.isFocus },
-      });
-      const savedTask = parsePlannerTaskResponse(result);
+      const savedTask = await updatePlannerTask(task.id, { isFocus: !task.isFocus });
       if (savedTask.id !== task.id || savedTask.isFocus === task.isFocus) {
         throw new ApiError("The server returned an invalid focus update.", 0);
       }
