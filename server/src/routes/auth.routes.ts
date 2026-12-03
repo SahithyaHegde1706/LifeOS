@@ -11,7 +11,7 @@ const cookieMaxAge = 7 * 24 * 60 * 60 * 1000;
 const cookieOptions = {
   httpOnly: true,
   secure: env.isProduction,
-  sameSite: "lax" as const,
+  sameSite: env.isProduction ? "none" as const : "lax" as const,
   path: "/",
   maxAge: cookieMaxAge,
 };
