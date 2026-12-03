@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "rea
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import AppLayout from "./components/AppLayout";
 
-const DashboardPage = lazy(() => import("./components/DashboardPage"));
+const DashboardPage = lazy(() => import("./dashboard"));
 const ActivitiesPage = lazy(() => import("./activities"));
 const HabitsPage = lazy(() => import("./components/HabitsPage"));
 const GoalsPage = lazy(() => import("./components/GoalsPage"));
