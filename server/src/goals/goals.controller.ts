@@ -1,8 +1,16 @@
-import { Router } from "express";
+import type { RequestHandler } from "express";
+import type { ParamsFlatDictionary } from "express-serve-static-core";
 import { Types } from "mongoose";
 import Goal from "../models/goal.model.js";
 import Milestone from "../models/milestone.model.js";
-import { requireAuth } from "../middleware/auth.middleware.js";
+import {
+  categories,
+  goalFields,
+  priorities,
+  statuses,
+} from "./goals.constants.js";
+import { isGoalDescription } from "./goals.validation.js";
+import { goalProgress } from "./goals.utils.js";
 import {
   hasOnlyFields,
   isOneOf,
@@ -12,26 +20,8 @@ import {
   parseDate,
   parsePagination,
   userObjectId,
-} from "./api.utils.js";
-
-const goalsRoutes = Router();
-const categories = ["Learning", "Career", "Fitness", "Personal"] as const;
-const priorities = ["Low", "Medium", "High"] as const;
-const statuses = ["Active", "Completed", "Archived"] as const;
-const goalFields = ["title", "description", "category", "priority", "startDate", "targetDate", "status"] as const;
-const milestoneFields = ["title", "description", "order", "isCompleted"] as const;
-
-goalsRoutes.use(requireAuth);
-
-function isDescription(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 2000;
-}
-
-function goalProgress(completed: number, total: number) {
-  return { completed, total, percentage: total === 0 ? 0 : Math.round((completed / total) * 100) };
-}
-
-goalsRoutes.post("/", async (request, response) => {
+} from "../routes/api.utils.js";
+export const createGoal: RequestHandler<ParamsFlatDictionary> = async (request, response) => {
   const body: unknown = request.body;
   if (!isRecord(body) || !hasOnlyFields(body, goalFields)) {
     response.status(400).json({ success: false, message: "Invalid goal fields" });
@@ -41,7 +31,7 @@ goalsRoutes.post("/", async (request, response) => {
   const targetDate = parseDate(body.targetDate);
   if (
     !isTitle(body.title) ||
-    (body.description !== undefined && !isDescription(body.description)) ||
+    (body.description !== undefined && !isGoalDescription(body.description)) ||
     !isOneOf(body.category, categories) ||
     !isOneOf(body.priority, priorities) ||
     !startDate ||
@@ -63,9 +53,9 @@ goalsRoutes.post("/", async (request, response) => {
     status: body.status,
   });
   response.status(201).json({ success: true, data: { ...goal.toObject(), progress: goalProgress(0, 0) } });
-});
+};
 
-goalsRoutes.get("/", async (request, response) => {
+export const getGoals: RequestHandler<ParamsFlatDictionary> = async (request, response) => {
   const pagination = parsePagination(request);
   if (!pagination) {
     response.status(400).json({ success: false, message: "Invalid pagination values" });
@@ -96,138 +86,9 @@ goalsRoutes.get("/", async (request, response) => {
     return { ...goal.toObject(), progress: goalProgress(count?.completed ?? 0, count?.total ?? 0) };
   });
   response.json({ success: true, data, pagination: { page: pagination.page, limit: pagination.limit, total } });
-});
+};
 
-goalsRoutes.post("/:id/milestones", async (request, response) => {
-  const { id } = request.params;
-  if (!isValidId(id)) {
-    response.status(404).json({ success: false, message: "Goal not found" });
-    return;
-  }
-  const body: unknown = request.body;
-  if (!isRecord(body) || !hasOnlyFields(body, milestoneFields)) {
-    response.status(400).json({ success: false, message: "Invalid milestone fields" });
-    return;
-  }
-  if (
-    !isTitle(body.title) ||
-    (body.description !== undefined && !isDescription(body.description)) ||
-    (body.order !== undefined && (typeof body.order !== "number" || !Number.isFinite(body.order))) ||
-    (body.isCompleted !== undefined && typeof body.isCompleted !== "boolean")
-  ) {
-    response.status(400).json({ success: false, message: "Provide valid milestone details" });
-    return;
-  }
-  const goal = await Goal.exists({ _id: id, user: request.auth!.userId });
-  if (!goal) {
-    response.status(404).json({ success: false, message: "Goal not found" });
-    return;
-  }
-  const isCompleted = body.isCompleted ?? false;
-  const milestone = await Milestone.create({
-    user: request.auth!.userId,
-    goal: id,
-    title: body.title.trim(),
-    description: body.description,
-    order: body.order,
-    isCompleted,
-    completedAt: isCompleted ? new Date() : undefined,
-  });
-  response.status(201).json({ success: true, data: milestone });
-});
-
-goalsRoutes.patch("/:id/milestones/:milestoneId", async (request, response) => {
-  const { id, milestoneId } = request.params;
-  if (!isValidId(id) || !isValidId(milestoneId)) {
-    response.status(404).json({ success: false, message: "Milestone not found" });
-    return;
-  }
-  const body: unknown = request.body;
-  if (!isRecord(body) || !hasOnlyFields(body, milestoneFields) || Object.keys(body).length === 0) {
-    response.status(400).json({ success: false, message: "Invalid milestone fields" });
-    return;
-  }
-  const goal = await Goal.exists({ _id: id, user: request.auth!.userId });
-  if (!goal) {
-    response.status(404).json({ success: false, message: "Goal not found" });
-    return;
-  }
-  const milestone = await Milestone.findOne({
-    _id: milestoneId,
-    goal: id,
-    user: request.auth!.userId,
-  });
-  if (!milestone) {
-    response.status(404).json({ success: false, message: "Milestone not found" });
-    return;
-  }
-  const update: Record<string, unknown> = {};
-  if ("title" in body) {
-    if (!isTitle(body.title)) {
-      response.status(400).json({ success: false, message: "Title is required" });
-      return;
-    }
-    update.title = body.title.trim();
-  }
-  if ("description" in body) {
-    if (!isDescription(body.description)) {
-      response.status(400).json({ success: false, message: "Invalid description" });
-      return;
-    }
-    update.description = body.description;
-  }
-  if ("order" in body) {
-    if (typeof body.order !== "number" || !Number.isFinite(body.order)) {
-      response.status(400).json({ success: false, message: "Order must be a number" });
-      return;
-    }
-    update.order = body.order;
-  }
-  if ("isCompleted" in body) {
-    if (typeof body.isCompleted !== "boolean") {
-      response.status(400).json({ success: false, message: "isCompleted must be a boolean" });
-      return;
-    }
-    update.isCompleted = body.isCompleted;
-    if (body.isCompleted) {
-      update.completedAt = milestone.isCompleted ? milestone.completedAt : new Date();
-    }
-  }
-  const updated = await Milestone.findOneAndUpdate(
-    { _id: milestoneId, goal: id, user: request.auth!.userId },
-    {
-      $set: update,
-      ...("isCompleted" in body && body.isCompleted === false ? { $unset: { completedAt: 1 } } : {}),
-    },
-    { returnDocument: "after", runValidators: true },
-  );
-  response.json({ success: true, data: updated });
-});
-
-goalsRoutes.delete("/:id/milestones/:milestoneId", async (request, response) => {
-  const { id, milestoneId } = request.params;
-  if (!isValidId(id) || !isValidId(milestoneId)) {
-    response.status(404).json({ success: false, message: "Milestone not found" });
-    return;
-  }
-  const goal = await Goal.exists({ _id: id, user: request.auth!.userId });
-  if (!goal) {
-    response.status(404).json({ success: false, message: "Goal not found" });
-    return;
-  }
-  const milestone = await Milestone.findOneAndDelete({
-    _id: milestoneId,
-    goal: id,
-    user: request.auth!.userId,
-  });
-  if (!milestone) {
-    response.status(404).json({ success: false, message: "Milestone not found" });
-    return;
-  }
-  response.json({ success: true, data: { id: String(milestone._id) } });
-});
-
-goalsRoutes.get("/:id", async (request, response) => {
+export const getGoal: RequestHandler<ParamsFlatDictionary> = async (request, response) => {
   if (!isValidId(request.params.id)) {
     response.status(404).json({ success: false, message: "Goal not found" });
     return;
@@ -243,9 +104,9 @@ goalsRoutes.get("/:id", async (request, response) => {
     success: true,
     data: { ...goal.toObject(), milestones, progress: goalProgress(completed, milestones.length) },
   });
-});
+};
 
-goalsRoutes.patch("/:id", async (request, response) => {
+export const updateGoal: RequestHandler<ParamsFlatDictionary> = async (request, response) => {
   const { id } = request.params;
   if (!isValidId(id)) {
     response.status(404).json({ success: false, message: "Goal not found" });
@@ -272,7 +133,7 @@ goalsRoutes.patch("/:id", async (request, response) => {
       }
       update.title = value.trim();
     } else if (field === "description") {
-      if (!isDescription(value)) {
+      if (!isGoalDescription(value)) {
         response.status(400).json({ success: false, message: "Invalid description" });
         return;
       }
@@ -333,9 +194,9 @@ goalsRoutes.patch("/:id", async (request, response) => {
     Milestone.countDocuments({ goal: id, user: request.auth!.userId, isCompleted: true }),
   ]);
   response.json({ success: true, data: { ...updated!.toObject(), progress: goalProgress(completed, total) } });
-});
+};
 
-goalsRoutes.delete("/:id", async (request, response) => {
+export const deleteGoal: RequestHandler<ParamsFlatDictionary> = async (request, response) => {
   const { id } = request.params;
   if (!isValidId(id)) {
     response.status(404).json({ success: false, message: "Goal not found" });
@@ -349,6 +210,4 @@ goalsRoutes.delete("/:id", async (request, response) => {
   await Milestone.deleteMany({ user: request.auth!.userId, goal: id });
   await goal.deleteOne();
   response.json({ success: true, data: { id: String(goal._id) } });
-});
-
-export default goalsRoutes;
+};

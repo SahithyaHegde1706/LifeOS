@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import activitiesRoutes from "./routes/activities.routes.js";
 import coachRoutes from "./routes/coach.routes.js";
 import authRoutes from "./routes/auth.routes.js";
-import goalsRoutes from "./routes/goals.routes.js";
+import goalsRoutes from "./goals/index.js";
 import habitsRoutes from "./routes/habits.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import plannerRoutes from "./routes/planner.routes.js";
