@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { localDateKey } from "../analytics/analyticsData";
+import { localDateKey } from "../analytics";
 import AppIcon from "./AppIcon";
 
 type Recommendation = { title: string; category: string; reasoning: string; action: string };

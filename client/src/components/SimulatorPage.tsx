@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../api/client";
-import { fetchAnalyticsData, localDateKey, type ActivityCategory, type AnalyticsData } from "../analytics/analyticsData";
+import { fetchAnalyticsData, localDateKey, type ActivityCategory, type AnalyticsData } from "../analytics";
 import AppIcon from "./AppIcon";
 import {
   createBaseline,

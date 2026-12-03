@@ -22,7 +22,7 @@ import {
   localDateKey,
   type AnalyticsData,
   type DateRange,
-} from "../analytics/analyticsData";
+} from "../analytics";
 import AppIcon from "./AppIcon";
 
 const ranges: DateRange[] = [7, 30, 90];

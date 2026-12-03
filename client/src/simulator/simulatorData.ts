@@ -1,4 +1,4 @@
-import type { AnalyticsData, GoalRecord, HabitRecord, PlannerRecord } from "../analytics/analyticsData";
+import type { AnalyticsData, GoalRecord, HabitRecord, PlannerRecord } from "../analytics";
 
 export const DAILY_CAPACITY_MINUTES = 16 * 60;
 export const ACTIVITY_HISTORY_DAYS = 30;
