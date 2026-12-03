@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import AppLayout from "./components/AppLayout";
 
 const DashboardPage = lazy(() => import("./components/DashboardPage"));
-const ActivitiesPage = lazy(() => import("./components/ActivitiesPage"));
+const ActivitiesPage = lazy(() => import("./activities"));
 const HabitsPage = lazy(() => import("./components/HabitsPage"));
 const GoalsPage = lazy(() => import("./components/GoalsPage"));
 const PlannerPage = lazy(() => import("./components/PlannerPage"));

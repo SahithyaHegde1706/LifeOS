@@ -1,257 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { ApiError, apiRequest } from "../api/client";
-import AppIcon from "./AppIcon";
+import { ApiError } from "../api/client";
+import { ActivityModal } from "./ActivityModal";
+import { categories, categoryClass, emptyForm } from "./constants";
+import { deleteActivity as deleteActivityRequest, fetchActivities, saveActivity as saveActivityRequest } from "./activityApi";
+import { durationInMinutes, errorMessage, formatDate, formatDuration, localDateString } from "./activityUtils";
+import type { Activity, ActivityForm, Category } from "./types";
+import AppIcon from "../components/AppIcon";
 
-const categories = ["Work", "Learning", "Fitness", "Personal", "Other"] as const;
-type Category = (typeof categories)[number];
-type Activity = {
-  id: string;
-  name: string;
-  category: Category;
-  hours: number;
-  minutes: number;
-  date: string;
-  description: string;
-};
-type ActivityForm = Omit<Activity, "id">;
-
-const localDateString = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-const categoryClass: Record<Category, string> = {
-  Work: "activity-category-coding",
-  Learning: "activity-category-study",
-  Fitness: "activity-category-fitness",
-  Personal: "activity-category-personal",
-  Other: "activity-category-sleep",
-};
-
-const emptyForm = (): ActivityForm => ({
-  name: "",
-  category: "Learning",
-  hours: 0,
-  minutes: 30,
-  date: localDateString(new Date()),
-  description: "",
-});
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isCategory(value: unknown): value is Category {
-  return typeof value === "string" && categories.includes(value as Category);
-}
-
-function parseActivity(value: unknown): Activity {
-  if (
-    !isRecord(value) ||
-    typeof value._id !== "string" ||
-    typeof value.title !== "string" ||
-    !isCategory(value.category) ||
-    typeof value.duration !== "number" ||
-    !Number.isFinite(value.duration) ||
-    value.duration <= 0 ||
-    typeof value.date !== "string" ||
-    Number.isNaN(Date.parse(value.date)) ||
-    (value.description !== undefined && typeof value.description !== "string")
-  ) {
-    throw new ApiError("The server returned an invalid activity response.", 0);
-  }
-  return {
-    id: value._id,
-    name: value.title,
-    category: value.category,
-    hours: Math.floor(value.duration / 60),
-    minutes: value.duration % 60,
-    date: value.date.slice(0, 10),
-    description: value.description ?? "",
-  };
-}
-
-async function fetchActivities(): Promise<Activity[]> {
-  const pageSize = 100;
-  const activities: Activity[] = [];
-  let page = 1;
-  let total = 0;
-  do {
-    const result = await apiRequest(`/activities?page=${page}&limit=${pageSize}`);
-    if (
-      !isRecord(result) ||
-      result.success !== true ||
-      !Array.isArray(result.data) ||
-      !isRecord(result.pagination) ||
-      typeof result.pagination.total !== "number" ||
-      !Number.isInteger(result.pagination.total) ||
-      result.pagination.total < 0
-    ) {
-      throw new ApiError("The server returned an invalid activities response.", 0);
-    }
-    if (result.data.length === 0 && activities.length < result.pagination.total) {
-      throw new ApiError("The activity list could not be loaded completely. Please retry.", 0);
-    }
-    activities.push(...result.data.map(parseActivity));
-    total = result.pagination.total;
-    page += 1;
-  } while (activities.length < total);
-  return activities;
-}
-
-function activityFromResponse(result: unknown): Activity {
-  if (!isRecord(result) || result.success !== true) {
-    throw new ApiError("The server returned an invalid activity response.", 0);
-  }
-  return parseActivity(result.data);
-}
-
-function durationInMinutes(activity: Pick<Activity, "hours" | "minutes">) {
-  return activity.hours * 60 + activity.minutes;
-}
-
-function formatDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours === 0) return `${remainingMinutes}m`;
-  if (remainingMinutes === 0) return `${hours}h`;
-  return `${hours}h ${remainingMinutes}m`;
-}
-
-function formatDate(value: string) {
-  return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
-}
-
-function ActivityModal({
-  initialValue,
-  isEditing,
-  isSubmitting,
-  error,
-  onClose,
-  onSubmit,
-}: {
-  initialValue: ActivityForm;
-  isEditing: boolean;
-  isSubmitting: boolean;
-  error: string;
-  onClose: () => void;
-  onSubmit: (value: ActivityForm) => Promise<void>;
-}) {
-  const [form, setForm] = useState(initialValue);
-  const [durationError, setDurationError] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSubmitting) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSubmitting, onClose]);
-
-  const update = <Key extends keyof ActivityForm>(key: Key, value: ActivityForm[Key]) => {
-    setForm((current) => ({ ...current, [key]: value }));
-    if (key === "hours" || key === "minutes") setDurationError(false);
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (durationInMinutes(form) < 1) {
-      setDurationError(true);
-      return;
-    }
-    void onSubmit(form);
-  };
-
-  return (
-    <div
-      className="activity-modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) onClose();
-      }}
-    >
-      <section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title">
-        <div className="activity-modal-heading">
-          <div>
-            <span className="app-kicker">{isEditing ? "UPDATE YOUR ENTRY" : "MAKE THE MOMENT COUNT"}</span>
-            <h2 id="activity-modal-title">{isEditing ? "Edit activity" : "Add an activity"}</h2>
-            <p>Your activity is saved to your LifeOS account.</p>
-          </div>
-          <button type="button" className="activity-modal-close" onClick={onClose} disabled={isSubmitting} aria-label="Close activity form">
-            <AppIcon name="close" size={17} />
-          </button>
-        </div>
-        <form className="activity-form" onSubmit={handleSubmit}>
-          <label className="activity-field activity-field-full">
-            <span>Activity name</span>
-            <input
-              autoFocus
-              required
-              maxLength={160}
-              value={form.name}
-              onChange={(event) => update("name", event.target.value)}
-              placeholder="e.g. Focus session"
-            />
-          </label>
-          <label className="activity-field">
-            <span>Category</span>
-            <select value={form.category} onChange={(event) => update("category", event.target.value as Category)}>
-              {categories.map((category) => <option key={category}>{category}</option>)}
-            </select>
-          </label>
-          <label className="activity-field">
-            <span>Activity date</span>
-            <input type="date" required value={form.date} onChange={(event) => update("date", event.target.value)} />
-          </label>
-          <fieldset className="activity-duration-field activity-field-full">
-            <legend>Duration</legend>
-            <label className="duration-input">
-              <input type="number" min="0" max="999" step="1" value={form.hours} onChange={(event) => update("hours", Number(event.target.value))} aria-label="Duration hours" />
-              <span>hours</span>
-            </label>
-            <label className="duration-input">
-              <input type="number" min="0" max="59" step="1" value={form.minutes} onChange={(event) => update("minutes", Number(event.target.value))} aria-label="Duration minutes" />
-              <span>minutes</span>
-            </label>
-            <span className={`duration-hint${durationError ? " duration-error" : ""}`}>
-              {durationError ? "Enter a duration of at least 1 minute" : "At least 1 minute"}
-            </span>
-          </fieldset>
-          <label className="activity-field activity-field-full">
-            <span>Description <small>Optional</small></span>
-            <textarea
-              rows={3}
-              maxLength={2000}
-              value={form.description}
-              onChange={(event) => update("description", event.target.value)}
-              placeholder="Add a little context..."
-            />
-          </label>
-          {error && <p className="activity-error activity-field-full" role="alert">{error}</p>}
-          <div className="activity-form-actions activity-field-full">
-            <button type="button" className="activity-secondary-button" onClick={onClose} disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="activity-primary-button" disabled={isSubmitting}>
-              <AppIcon name={isEditing ? "check" : "plus"} size={16} />
-              {isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Add activity"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
-function ActivitiesPage() {
+export default function ActivitiesPage() {
   const { expireSession } = useAuth();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("All categories");
@@ -333,17 +90,7 @@ function ActivitiesPage() {
     setIsSubmitting(true);
     setFormError("");
     try {
-      const payload = {
-        title: value.name.trim(),
-        category: value.category,
-        duration: durationInMinutes(value),
-        date: value.date,
-        description: value.description,
-      };
-      const result = editingId === null
-        ? await apiRequest("/activities", { method: "POST", body: payload })
-        : await apiRequest(`/activities/${encodeURIComponent(editingId)}`, { method: "PATCH", body: payload });
-      const savedActivity = activityFromResponse(result);
+      const savedActivity = await saveActivityRequest(editingId, value);
       setActivities((current) => editingId === null
         ? [...current, savedActivity]
         : current.map((activity) => activity.id === editingId ? savedActivity : activity));
@@ -361,10 +108,7 @@ function ActivitiesPage() {
     setDeletingId(id);
     setLoadError("");
     try {
-      const result = await apiRequest(`/activities/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!isRecord(result) || result.success !== true || !isRecord(result.data) || result.data.id !== id) {
-        throw new ApiError("The server returned an invalid delete response.", 0);
-      }
+      await deleteActivityRequest(id);
       setActivities((current) => current.filter((activity) => activity.id !== id));
     } catch (error) {
       setLoadError(errorMessage(error));
@@ -485,4 +229,3 @@ function ActivitiesPage() {
   );
 }
 
-export default ActivitiesPage;
