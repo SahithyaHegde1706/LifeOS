@@ -6,7 +6,6 @@ import FeaturesSection from "./components/FeaturesSection";
 import HeroSection from "./components/HeroSection";
 import LandingFooter from "./components/LandingFooter";
 import ProcessSection from "./components/ProcessSection";
-import SimulatorPreview from "./components/SimulatorPreview";
 
 export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,7 +35,6 @@ export default function LandingPage() {
         <HeroSection />
         <FeaturesSection />
         <ProcessSection />
-        <SimulatorPreview />
         <CoachPreview />
       </main>
 
