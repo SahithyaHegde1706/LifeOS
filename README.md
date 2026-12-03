@@ -1,55 +1,67 @@
-# LifeOS
+# LifeOS – Your Life, In Better Sync.
+LifeOS is an AI-powered personal productivity and life management platform designed to help individuals organize their daily activities, build consistent habits, achieve meaningful goals, and make better decisions about their time.
 
-LifeOS is a personal digital twin application. The project is split into two
-independent npm projects:
+It brings everyday planning, progress tracking, productivity analytics, and AI-powered guidance together in one unified workspace.
 
-- `client/` — React, TypeScript, and Vite frontend
-- `server/` — Express and TypeScript backend
+## 📸 Screenshots
+<img width="1736" height="908" alt="image" src="https://github.com/user-attachments/assets/f5172980-4ee4-4669-90f7-8698fc50fd2f" />
 
-## Development
+<img width="1570" height="436" alt="image" src="https://github.com/user-attachments/assets/17d444b9-0adf-4b06-b57d-04a9006f6aa7" />
 
-Install dependencies from each project directory:
+<img width="1890" height="832" alt="image" src="https://github.com/user-attachments/assets/64b1b87d-af47-4b88-9de2-5a3bde6b7cde" />
 
-```sh
-cd client
-npm install
-cd ../server
-npm install
-cp .env.example .env
-```
+<img width="1872" height="825" alt="image" src="https://github.com/user-attachments/assets/555dec61-3996-4247-b715-cc526b5f243a" />
 
-Set `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_URL` in `server/.env`. The example
-uses a local MongoDB instance and the default Vite origin. Generate a unique
-JWT secret (at least 32 characters) with:
+<img width="1547" height="703" alt="image" src="https://github.com/user-attachments/assets/896119b3-0b88-4a16-b7ae-e8975f3e67eb" />
 
-```sh
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
+<img width="1550" height="785" alt="image" src="https://github.com/user-attachments/assets/05c271d1-2224-4f24-9fef-89e108ac9f00" />
 
-Never commit `server/.env` or use the example secret in production.
+<img width="1542" height="632" alt="image" src="https://github.com/user-attachments/assets/ae5cd67a-d3e8-41c8-bbf8-c699775aee1c" />
 
-The public landing page remains available at `/`; registration and login are
-available at `/register` and `/login`. Application routes and authenticated
-API access require a valid session cookie. The client uses the Vite `/api`
-proxy in development. In production, keep the frontend and API same-site for
-the `SameSite=Lax` session cookie; configure `VITE_API_URL` and `CLIENT_URL` to
-the API URL and exact frontend origin when using a separate API host.
+## ✨ Features:- 
+### 📊 Dashboard
+- Get an overview of your daily productivity.
+- Track habits, goals, activities, and planned tasks.
+- View important progress metrics in one place.
 
-In separate terminals, start the frontend and backend:
+### ⚡ Activities
+- Create, update, and delete activities.
+- Organize and track everyday tasks.
+- Maintain a record of completed activities.
 
-```sh
-cd client
-npm run dev
-```
+### 🔁 Habit Tracker
+- Create and manage personal habits.
+- Track daily and weekly consistency.
+- Monitor current and longest streaks.
+- Visualize completion history.
 
-```sh
-cd server
-npm run dev
-```
+### 🎯 Goals
+- Set goals across different categories.
+- Define priorities and target dates.
+- Break goals into manageable milestones.
+- Track progress through milestone completion.
 
-The frontend runs at <http://127.0.0.1:5173> and proxies `/api` requests to
-the backend at <http://127.0.0.1:3000>. The health endpoint is
-<http://127.0.0.1:3000/api/health>.
+### 📅 Planner
+- Organize daily schedules and tasks.
+- Manage planned activities.
+- Keep track of upcoming priorities.
 
-Run TypeScript checks with `npm run typecheck` from either `client/` or
-`server/`.
+### 📈 Analytics
+- Understand productivity patterns.
+- Visualize activity and habit performance.
+- Review progress through interactive charts.
+
+### 🔮 Life Simulator
+- Explore hypothetical scenarios.
+- Understand how small daily changes can influence long-term outcomes.
+- Compare different productivity scenarios.
+
+### 🤖 AI Coach
+- Get AI-powered productivity guidance.
+- Ask questions about activities, habits, goals, and daily tasks.
+- Receive context-aware suggestions.
+- Get responses grounded in your saved productivity data.
+
+### 🔔 Notifications
+- Stay informed about relevant updates.
+- Track unread notifications.
