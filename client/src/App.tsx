@@ -6,7 +6,7 @@ import AppLayout from "./components/AppLayout";
 const DashboardPage = lazy(() => import("./dashboard"));
 const ActivitiesPage = lazy(() => import("./activities"));
 const HabitsPage = lazy(() => import("./components/HabitsPage"));
-const GoalsPage = lazy(() => import("./components/GoalsPage"));
+const GoalsPage = lazy(() => import("./goals"));
 const PlannerPage = lazy(() => import("./components/PlannerPage"));
 const AnalyticsPage = lazy(() => import("./components/AnalyticsPage"));
 const CoachPage = lazy(() => import("./components/CoachPage"));
