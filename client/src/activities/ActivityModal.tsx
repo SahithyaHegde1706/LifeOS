@@ -53,8 +53,8 @@ export function ActivityModal({
       <section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title">
         <div className="activity-modal-heading">
           <div>
-            <span className="app-kicker">{isEditing ? "UPDATE YOUR ENTRY" : "MAKE THE MOMENT COUNT"}</span>
-            <h2 id="activity-modal-title">{isEditing ? "Edit activity" : "Add an activity"}</h2>
+            {isEditing && <span className="app-kicker">UPDATE YOUR ENTRY</span>}
+            <h2 className={!isEditing ? "activity-modal-title-no-kicker" : undefined} id="activity-modal-title">{isEditing ? "Edit activity" : "Add an activity"}</h2>
             <p>Your activity is saved to your LifeOS account.</p>
           </div>
           <button type="button" className="activity-modal-close" onClick={onClose} disabled={isSubmitting} aria-label="Close activity form">
